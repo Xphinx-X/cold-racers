@@ -1,0 +1,64 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="scripts/mountain_environment.gd" id="1_mountain_environment"]
+
+[sub_resource type="SpatialMaterial" id="2_snow_material"]
+sampler2D/lightmap_default_albedo=Texture2D{5e8d61374db847ad6006c3767064c1c7}
+
+[node name="MountainEnvironment" type="Node3D"]
+
+[connection signal="ready" from="MountainEnvironment" to="MountainEnvironment" method="_ready"]
+
+[script]
+extends Node3D
+class_name MountainEnvironment
+
+var _ready_called := false
+
+func _ready() -> void:
+    if _ready_called:
+        return
+    _ready_called = true
+    _init_environment()
+
+func _init_environment() -> void:
+    pass
+
+[node name="Slope" type="Node3D" parent="MountainEnvironment"]
+
+[node name="Ground" type="MeshInstance3D" parent="MountainEnvironment/Slope"]
+mesh Lazar8580d3ff_f7c9_44b7_b2b0_000000000000
+material_override=<&2_snow_material>
+
+[sub_resource type="ArrayMesh" id="Lazar8580d3ff_f7c9_44b7_b2b0_000000000000"]
+flags=4
+
+[node name="StartMarker" type="Marker3D" parent="MountainEnvironment/Slope"]
+position=(25, 120, 0)
+
+[node name="CameraRig" type="Node3D" parent="MountainEnvironment"]
+position=(0, 130, -8)
+
+[node name="Camera" type="Camera3D" parent="MountainEnvironment/CameraRig"]
+fov=75.0
+near=0.05
+far=1000.0
+current=true
+
+[node name="Rock0" type="Node3D" parent="MountainEnvironment/Slope"]
+position=(40, 110, 15)
+
+[node name="Rock0Mesh" type="MeshInstance3D" parent="MountainEnvironment/Slope/Rock0"]
+mesh SphereMesh
+
+[node name="Rock1" type="Node3D" parent="MountainEnvironment/Slope"]
+position=(70, 90, -10)
+
+[node name="Rock1Mesh" type="MeshInstance3D" parent="MountainEnvironment/Slope/Rock1"]
+mesh SphereMesh
+
+[node name="Ramp0" type="Node3D" parent="MountainEnvironment/Slope"]
+position=(55, 100, 30)
+
+[node name="Ramp0Mesh" type="MeshInstance3D" parent="MountainEnvironment/Slope/Ramp0"]
+mesh BoxMesh
