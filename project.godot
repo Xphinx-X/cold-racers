@@ -1,0 +1,10 @@
+[application]
+config/name="Cold Racers"
+config/features=PiniPong
+run/main_scene="res://scenes/main.tscn"
+
+[editor]
+capabilities=10230511
+
+[rendering]
+anti_aliasing=3

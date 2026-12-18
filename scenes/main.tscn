@@ -1,0 +1,16 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="scripts/main.gd" id="1_main"]
+
+[node name="Main" type="Node3D"]
+
+[connection signal="ready" from="Main" to="Main" method="_on_ready"]
+
+[script]
+extends Node3D
+class_name Main
+
+var ski_controller: SkiController
+
+func _on_ready() -> void:
+    pass

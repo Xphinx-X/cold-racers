@@ -1,0 +1,49 @@
+name: Build Cold Racers
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    name: Godot 4 export
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Godot
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: true
+          cache: true
+
+      - name: Build current-system export
+        run: |
+          mkdir -p builds/current-system
+          godot --headless --export-release "Linux/X11" builds/current-system/ColdRacers.x86_64
+
+      - name: Build Android armv8 export
+        run: |
+          mkdir -p builds/android
+          godot --headless --export-release "Android" builds/android/ColdRacers.apk
+
+      - name: Upload current-system build
+        uses: actions/upload-artifact@v4
+        with:
+          name: cold-racers-current-system
+          path: builds/current-system
+          retention-days: 7
+
+      - name: Upload Android build
+        uses: actions/upload-artifact@v4
+        with:
+          name: cold-racers-android
+          path: builds/android
+          retention-days: 7
