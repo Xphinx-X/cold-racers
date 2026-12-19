@@ -52,7 +52,7 @@ jobs:
       - name: Build Android armv8 export
         run: |
           mkdir -p builds/android
-          godot --headless --export-release "Android" builds/android/ColdRacers.apk
+          godot --headless --export-debug "Android" builds/android/ColdRacers.apk
 
       - name: Upload current-system build
         uses: actions/upload-artifact@v4
