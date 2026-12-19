@@ -1,64 +1,169 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=17 format=3]
 
-[ext_resource type="Script" path="scripts/mountain_environment.gd" id="1_mountain_environment"]
+[ext_resource type="Script" path="res://scripts/mountain_environment.gd" id="1_env"]
 
-[sub_resource type="SpatialMaterial" id="2_snow_material"]
-sampler2D/lightmap_default_albedo=Texture2D{5e8d61374db847ad6006c3767064c1c7}
+[sub_resource type="StandardMaterial3D" id="SnowMat"]
+albedo_color = Color(0.93, 0.96, 1, 1)
+roughness = 0.85
+metallic_specular = 0.3
+
+[sub_resource type="PlaneMesh" id="SlopeMesh"]
+size = Vector2(80, 420)
+material = SubResource("SnowMat")
+
+[sub_resource type="BoxShape3D" id="SlopeShape"]
+size = Vector3(80, 2, 420)
+
+[sub_resource type="StandardMaterial3D" id="RockMat"]
+albedo_color = Color(0.32, 0.33, 0.36, 1)
+roughness = 0.95
+
+[sub_resource type="SphereMesh" id="RockMesh"]
+material = SubResource("RockMat")
+radius = 1.6
+height = 3.2
+
+[sub_resource type="SphereShape3D" id="RockShape"]
+radius = 1.6
+
+[sub_resource type="StandardMaterial3D" id="RampMat"]
+albedo_color = Color(0.78, 0.62, 0.42, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="RampMesh"]
+material = SubResource("RampMat")
+size = Vector3(6, 0.6, 9)
+
+[sub_resource type="BoxShape3D" id="RampShape"]
+size = Vector3(6, 0.6, 9)
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
+sky_top_color = Color(0.35, 0.55, 0.85, 1)
+sky_horizon_color = Color(0.75, 0.85, 0.95, 1)
+ground_bottom_color = Color(0.9, 0.93, 0.97, 1)
+ground_horizon_color = Color(0.75, 0.85, 0.95, 1)
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("SkyMat")
+
+[sub_resource type="Environment" id="Env"]
+background_mode = 2
+sky = SubResource("Sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.85, 0.9, 1, 1)
+ambient_light_energy = 1.0
+fog_enabled = true
+fog_light_color = Color(0.8, 0.88, 0.96, 1)
+fog_density = 0.004
+
+[sub_resource type="BoxMesh" id="FinishMesh"]
+size = Vector3(0.4, 8, 0.4)
 
 [node name="MountainEnvironment" type="Node3D"]
+script = ExtResource("1_env")
 
-[connection signal="ready" from="MountainEnvironment" to="MountainEnvironment" method="_ready"]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env")
 
-[script]
-extends Node3D
-class_name MountainEnvironment
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-45, 35, 0)
+light_energy = 1.4
+shadow_enabled = true
 
-var _ready_called := false
+[node name="Slope" type="Node3D" parent="."]
+rotation_degrees = Vector3(15, 0, 0)
 
-func _ready() -> void:
-    if _ready_called:
-        return
-    _ready_called = true
-    _init_environment()
+[node name="Ground" type="MeshInstance3D" parent="Slope"]
+mesh = SubResource("SlopeMesh")
 
-func _init_environment() -> void:
-    pass
+[node name="GroundBody" type="StaticBody3D" parent="Slope"]
 
-[node name="Slope" type="Node3D" parent="MountainEnvironment"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Slope/GroundBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0)
+shape = SubResource("SlopeShape")
 
-[node name="Ground" type="MeshInstance3D" parent="MountainEnvironment/Slope"]
-mesh Lazar8580d3ff_f7c9_44b7_b2b0_000000000000
-material_override=<&2_snow_material>
+[node name="StartMarker" type="Marker3D" parent="Slope"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 1, -180)
 
-[sub_resource type="ArrayMesh" id="Lazar8580d3ff_f7c9_44b7_b2b0_000000000000"]
-flags=4
+[node name="FinishLine" type="Marker3D" parent="Slope"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 170)
 
-[node name="StartMarker" type="Marker3D" parent="MountainEnvironment/Slope"]
-position=(25, 120, 0)
+[node name="FinishPostL" type="MeshInstance3D" parent="Slope/FinishLine"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, -8, 0)
+mesh = SubResource("FinishMesh")
 
-[node name="CameraRig" type="Node3D" parent="MountainEnvironment"]
-position=(0, 130, -8)
+[node name="FinishPostR" type="MeshInstance3D" parent="Slope/FinishLine"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, -8, 0)
+mesh = SubResource("FinishMesh")
 
-[node name="Camera" type="Camera3D" parent="MountainEnvironment/CameraRig"]
-fov=75.0
-near=0.05
-far=1000.0
-current=true
+[node name="Rock0" type="StaticBody3D" parent="Slope"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 1.4, -120)
 
-[node name="Rock0" type="Node3D" parent="MountainEnvironment/Slope"]
-position=(40, 110, 15)
+[node name="Mesh" type="MeshInstance3D" parent="Slope/Rock0"]
+mesh = SubResource("RockMesh")
 
-[node name="Rock0Mesh" type="MeshInstance3D" parent="MountainEnvironment/Slope/Rock0"]
-mesh SphereMesh
+[node name="Shape" type="CollisionShape3D" parent="Slope/Rock0"]
+shape = SubResource("RockShape")
 
-[node name="Rock1" type="Node3D" parent="MountainEnvironment/Slope"]
-position=(70, 90, -10)
+[node name="Rock1" type="StaticBody3D" parent="Slope"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.4, -90)
 
-[node name="Rock1Mesh" type="MeshInstance3D" parent="MountainEnvironment/Slope/Rock1"]
-mesh SphereMesh
+[node name="Mesh" type="MeshInstance3D" parent="Slope/Rock1"]
+mesh = SubResource("RockMesh")
 
-[node name="Ramp0" type="Node3D" parent="MountainEnvironment/Slope"]
-position=(55, 100, 30)
+[node name="Shape" type="CollisionShape3D" parent="Slope/Rock1"]
+shape = SubResource("RockShape")
 
-[node name="Ramp0Mesh" type="MeshInstance3D" parent="MountainEnvironment/Slope/Ramp0"]
-mesh BoxMesh
+[node name="Rock2" type="StaticBody3D" parent="Slope"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 1.4, -40)
+
+[node name="Mesh" type="MeshInstance3D" parent="Slope/Rock2"]
+mesh = SubResource("RockMesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Slope/Rock2"]
+shape = SubResource("RockShape")
+
+[node name="Rock3" type="StaticBody3D" parent="Slope"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 1.4, 20)
+
+[node name="Mesh" type="MeshInstance3D" parent="Slope/Rock3"]
+mesh = SubResource("RockMesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Slope/Rock3"]
+shape = SubResource("RockShape")
+
+[node name="Rock4" type="StaticBody3D" parent="Slope"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 1.4, 60)
+
+[node name="Mesh" type="MeshInstance3D" parent="Slope/Rock4"]
+mesh = SubResource("RockMesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Slope/Rock4"]
+shape = SubResource("RockShape")
+
+[node name="Rock5" type="StaticBody3D" parent="Slope"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 1.4, 100)
+
+[node name="Mesh" type="MeshInstance3D" parent="Slope/Rock5"]
+mesh = SubResource("RockMesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Slope/Rock5"]
+shape = SubResource("RockShape")
+
+[node name="Ramp0" type="StaticBody3D" parent="Slope"]
+transform = Transform3D(1, 0, 0, 0, 0.9063, 0.4226, 0, -0.4226, 0.9063, 8, 1.5, -60)
+
+[node name="Mesh" type="MeshInstance3D" parent="Slope/Ramp0"]
+mesh = SubResource("RampMesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Slope/Ramp0"]
+shape = SubResource("RampShape")
+
+[node name="Ramp1" type="StaticBody3D" parent="Slope"]
+transform = Transform3D(1, 0, 0, 0, 0.9063, 0.4226, 0, -0.4226, 0.9063, -12, 1.5, 50)
+
+[node name="Mesh" type="MeshInstance3D" parent="Slope/Ramp1"]
+mesh = SubResource("RampMesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Slope/Ramp1"]
+shape = SubResource("RampShape")

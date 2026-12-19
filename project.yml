@@ -1,8 +1,8 @@
 [application]
 
 config/name="Cold Racers"
-config/features=PiniPong
-run/main_scene="res://scenes/main.tscn"
+config/features=
+run/main_scene=res://scenes/main.tscn
 
 [rendering]
 quality/filters/returns=true

@@ -1,0 +1,6 @@
+[gd_resource type="SpatialMaterial" load_steps=2 format=3 uid="uid://ao5qu8au0phnn"]
+
+[resource]
+roughness=0.9
+metallic=0.0
+albedo_color=Color(0.969, 0.976, 1, 1)
