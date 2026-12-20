@@ -1,20 +1,466 @@
 extends Node3D
 class_name MountainEnvironment
 
-## Initial mountain environment scene controller placeholder.
+## Builds the Cold Racers mountain race track procedurally:
+## snow terrain, distant mountains, pine forest, boulders, snow ramps, course
+## flags, start/finish arches, lighting, sky, fog and falling snow.
 
-###############################################################################
-# TODO: Build out the mountain environment.
-#
-# Planned pieces:
-# - Slope geometry for downhill skiing.
-# - Camera rig adapted for skiing.
-# - Rock and ramp obstacles.
-# - Starting position marker for the player.
-# - Simple lighting and fog suitable for a mountain feel.
-#
-# This file is a placeholder for the first implementation pass.
-###############################################################################
+const SNOW_SHADER := preload("res://shaders/snow.gdshader")
+const CELL_X := 3.5
+const CELL_Z := 4.0
+
+var slope: Node3D
+var sun: DirectionalLight3D
+var _snow_mat: ShaderMaterial
+var _prop_mat: StandardMaterial3D
 
 func _ready() -> void:
-    pass
+	slope = Node3D.new()
+	slope.name = "Slope"
+	add_child(slope)
+	_build_sky_and_sun()
+	_build_terrain()
+	_build_distant_mountains()
+	_build_trees()
+	_build_rocks()
+	_build_ramps()
+	_build_gates()
+	_build_arches()
+	_build_markers()
+	_build_snowfall()
+
+# ---------------------------------------------------------------- sky and sun
+
+func _build_sky_and_sun() -> void:
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.14, 0.34, 0.68)
+	sky_mat.sky_horizon_color = Color(0.68, 0.81, 0.94)
+	sky_mat.sky_curve = 0.12
+	sky_mat.sky_energy_multiplier = 1.0
+	sky_mat.ground_bottom_color = Color(0.52, 0.62, 0.78)
+	sky_mat.ground_horizon_color = Color(0.72, 0.83, 0.94)
+	sky_mat.ground_curve = 0.08
+	sky_mat.sun_angle_max = 8.0
+	sky_mat.sun_curve = 0.08
+
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.9
+	env.ambient_light_sky_contribution = 1.0
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_white = 6.0
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.70, 0.82, 0.95)
+	env.fog_light_energy = 1.0
+	env.fog_sun_scatter = 0.3
+	env.fog_density = 0.0012
+	env.fog_aerial_perspective = 0.45
+	env.fog_sky_affect = 0.35
+	env.glow_enabled = true
+	env.glow_intensity = 0.3
+	env.glow_bloom = 0.04
+	env.glow_hdr_threshold = 1.1
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.06
+	env.adjustment_saturation = 1.08
+
+	var we := WorldEnvironment.new()
+	we.name = "WorldEnvironment"
+	we.environment = env
+	add_child(we)
+
+	sun = DirectionalLight3D.new()
+	sun.name = "Sun"
+	sun.rotation_degrees = Vector3(-50.0, 160.0, 0.0)
+	sun.light_color = Color(1.0, 0.96, 0.88)
+	sun.light_energy = 1.45
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 130.0
+	sun.directional_shadow_blend_splits = true
+	sun.shadow_bias = 0.05
+	sun.shadow_normal_bias = 1.4
+	add_child(sun)
+
+	_snow_mat = ShaderMaterial.new()
+	_snow_mat.shader = SNOW_SHADER
+	_snow_mat.set_shader_parameter("sun_dir", sun.transform.basis.z.normalized())
+
+# --------------------------------------------------------------------- terrain
+
+func _build_terrain() -> void:
+	var nx := int(round(TrackMath.TERRAIN_X_HALF * 2.0 / CELL_X))
+	var nz := int(round((TrackMath.TERRAIN_Z_MAX - TrackMath.TERRAIN_Z_MIN) / CELL_Z))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for iz in range(nz + 1):
+		for ix in range(nx + 1):
+			var x := -TrackMath.TERRAIN_X_HALF + ix * CELL_X
+			var z := TrackMath.TERRAIN_Z_MIN + iz * CELL_Z
+			st.add_vertex(Vector3(x, TrackMath.terrain_height(x, z), z))
+	for iz in range(nz):
+		for ix in range(nx):
+			var a := iz * (nx + 1) + ix
+			var b := a + 1
+			var c := a + (nx + 1)
+			var d := c + 1
+			st.add_index(a)
+			st.add_index(b)
+			st.add_index(c)
+			st.add_index(b)
+			st.add_index(d)
+			st.add_index(c)
+	st.generate_normals()
+	var mesh := st.commit()
+
+	var mi := MeshInstance3D.new()
+	mi.name = "Terrain"
+	mi.mesh = mesh
+	mi.material_override = _snow_mat
+	slope.add_child(mi)
+
+	var body := StaticBody3D.new()
+	body.name = "GroundBody"
+	slope.add_child(body)
+	var cs := CollisionShape3D.new()
+	cs.name = "CollisionShape3D"
+	cs.shape = mesh.create_trimesh_shape()
+	body.add_child(cs)
+
+func _build_distant_mountains() -> void:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := MeshInstance3D.new()
+	mi.name = "DistantMountains"
+	mi.mesh = MeshFactory.make_mountain_range()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+# ---------------------------------------------------------------------- props
+
+func _prop_material() -> StandardMaterial3D:
+	if _prop_mat == null:
+		_prop_mat = StandardMaterial3D.new()
+		_prop_mat.vertex_color_use_as_albedo = true
+		_prop_mat.vertex_color_is_srgb = true
+		_prop_mat.roughness = 0.92
+		_prop_mat.metallic = 0.0
+	return _prop_mat
+
+func _build_trees() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 424242
+	var transforms: Array[Transform3D] = []
+	var colliders: Array[Dictionary] = []
+
+	# Forest on both banks, kept clear of the race corridor.
+	var attempts := 0
+	while transforms.size() < 300 and attempts < 2000:
+		attempts += 1
+		var z := rng.randf_range(TrackMath.TERRAIN_Z_MIN + 8.0, TrackMath.TERRAIN_Z_MAX - 8.0)
+		var side := 1.0 if rng.randf() < 0.5 else -1.0
+		var outside := rng.randf_range(3.5, 58.0)
+		var x := TrackMath.center_x(z) + side * (TrackMath.half_width(z) + outside)
+		if absf(x) > TrackMath.TERRAIN_X_HALF - 4.0:
+			continue
+		var y := TrackMath.terrain_height(x, z)
+		var s := rng.randf_range(0.75, 1.5)
+		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(s, s * rng.randf_range(0.9, 1.25), s))
+		transforms.append(Transform3D(basis, Vector3(x, y - 0.15, z)))
+		if outside < 10.0:
+			colliders.append({"pos": Vector3(x, y + 1.8, z), "radius": 0.32 * s, "height": 4.0 * s})
+
+	# A handful of obstacle trees inside the track edges.
+	var edge_trees := [
+		[-150.0, 0.78], [-72.0, -0.80], [8.0, 0.82], [86.0, -0.76],
+		[172.0, 0.80], [244.0, -0.78],
+	]
+	for item in edge_trees:
+		var z: float = item[0]
+		var lat: float = item[1]
+		var x := TrackMath.center_x(z) + lat * TrackMath.half_width(z)
+		var y := TrackMath.terrain_height(x, z)
+		var s := 1.15
+		transforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(s, s, s)), Vector3(x, y - 0.15, z)))
+		colliders.append({"pos": Vector3(x, y + 2.0, z), "radius": 0.32 * s + 0.15, "height": 4.6})
+
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = MeshFactory.make_pine_mesh()
+	mm.instance_count = transforms.size()
+	for i in range(transforms.size()):
+		mm.set_instance_transform(i, transforms[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "PineForest"
+	mmi.multimesh = mm
+	mmi.material_override = _prop_material()
+	slope.add_child(mmi)
+
+	var tree_body := StaticBody3D.new()
+	tree_body.name = "TreeColliders"
+	slope.add_child(tree_body)
+	for c in colliders:
+		var cs := CollisionShape3D.new()
+		var shape := CylinderShape3D.new()
+		shape.radius = c["radius"]
+		shape.height = c["height"]
+		cs.shape = shape
+		cs.position = c["pos"]
+		tree_body.add_child(cs)
+
+func _build_rocks() -> void:
+	var layout := [
+		[-165.0, 0.30, 1.0], [-142.0, -0.45, 1.35], [-96.0, -0.35, 0.85],
+		[-52.0, 0.50, 1.25], [-20.0, -0.55, 0.9], [14.0, 0.15, 1.5],
+		[62.0, -0.50, 1.1], [98.0, 0.55, 1.3], [126.0, -0.20, 0.95],
+		[176.0, 0.45, 1.25], [212.0, -0.50, 1.1], [262.0, 0.35, 1.4],
+	]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 777
+	var rock_mat := StandardMaterial3D.new()
+	rock_mat.vertex_color_use_as_albedo = true
+	rock_mat.vertex_color_is_srgb = true
+	rock_mat.roughness = 0.95
+	for i in range(layout.size()):
+		var item: Array = layout[i]
+		var z: float = item[0]
+		var lat: float = item[1]
+		var s: float = item[2]
+		var x := TrackMath.center_x(z) + lat * TrackMath.half_width(z)
+		var y := TrackMath.terrain_height(x, z)
+		var body := StaticBody3D.new()
+		body.name = "Rock%d" % i
+		body.position = Vector3(x, y + 0.55 * s, z)
+		body.rotation.y = rng.randf_range(0.0, TAU)
+		body.add_to_group("obstacle")
+		slope.add_child(body)
+
+		var mi := MeshInstance3D.new()
+		mi.name = "Mesh"
+		mi.mesh = MeshFactory.make_rock_mesh(rng.randf_range(0.0, 50.0), 1.6)
+		mi.material_override = rock_mat
+		mi.scale = Vector3(s, s, s)
+		body.add_child(mi)
+
+		var cs := CollisionShape3D.new()
+		cs.name = "Shape"
+		var shape := SphereShape3D.new()
+		shape.radius = 1.45
+		cs.shape = shape
+		body.add_child(cs)
+
+func _build_ramps() -> void:
+	var layout := [
+		[-112.0, 0.15, 6.0, 10.0, 3.8],
+		[30.0, -0.25, 6.5, 10.5, 4.0],
+		[142.0, 0.30, 6.0, 10.0, 3.8],
+		[232.0, -0.10, 6.5, 10.0, 4.0],
+	]
+	var ramp_mat := StandardMaterial3D.new()
+	ramp_mat.vertex_color_use_as_albedo = true
+	ramp_mat.vertex_color_is_srgb = true
+	ramp_mat.roughness = 0.72
+	for i in range(layout.size()):
+		var item: Array = layout[i]
+		var z: float = item[0]
+		var lat: float = item[1]
+		var w: float = item[2]
+		var l: float = item[3]
+		var h: float = item[4]
+		var x := TrackMath.center_x(z) + lat * TrackMath.half_width(z)
+		var y := TrackMath.terrain_height(x, z)
+		var root := Node3D.new()
+		root.name = "Ramp%d" % i
+		root.position = Vector3(x, y - 0.12, z)
+		root.rotation.y = TrackMath.track_yaw(z)
+		slope.add_child(root)
+
+		var mesh := MeshFactory.make_ramp_mesh(w, l, h)
+		var mi := MeshInstance3D.new()
+		mi.name = "Mesh"
+		mi.mesh = mesh
+		mi.material_override = ramp_mat
+		root.add_child(mi)
+
+		var body := StaticBody3D.new()
+		body.name = "RampBody"
+		body.add_to_group("jump_ramp")
+		root.add_child(body)
+		var cs := CollisionShape3D.new()
+		cs.name = "Shape"
+		cs.shape = mesh.create_trimesh_shape()
+		body.add_child(cs)
+
+func _build_gates() -> void:
+	var pole_mesh := CylinderMesh.new()
+	pole_mesh.top_radius = 0.045
+	pole_mesh.bottom_radius = 0.055
+	pole_mesh.height = 2.2
+	pole_mesh.radial_segments = 6
+	var flag_mesh := QuadMesh.new()
+	flag_mesh.size = Vector2(0.85, 0.55)
+
+	var pole_mat := StandardMaterial3D.new()
+	pole_mat.albedo_color = Color(0.92, 0.93, 0.95)
+	pole_mat.roughness = 0.5
+	pole_mat.metallic = 0.4
+	var red_mat := StandardMaterial3D.new()
+	red_mat.albedo_color = Color(0.86, 0.12, 0.12)
+	red_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	red_mat.roughness = 0.8
+	var blue_mat := StandardMaterial3D.new()
+	blue_mat.albedo_color = Color(0.10, 0.32, 0.82)
+	blue_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	blue_mat.roughness = 0.8
+
+	var gates_root := Node3D.new()
+	gates_root.name = "CourseFlags"
+	slope.add_child(gates_root)
+
+	var z := -150.0
+	var idx := 0
+	while z < 275.0:
+		var cx := TrackMath.center_x(z)
+		var hw := TrackMath.half_width(z)
+		for side in [-1.0, 1.0]:
+			var x: float = cx + side * (hw - 1.4)
+			var y := TrackMath.terrain_height(x, z)
+			var gate := Node3D.new()
+			gate.position = Vector3(x, y, z)
+			gates_root.add_child(gate)
+
+			var pole := MeshInstance3D.new()
+			pole.mesh = pole_mesh
+			pole.material_override = pole_mat
+			pole.position = Vector3(0.0, 1.1, 0.0)
+			gate.add_child(pole)
+
+			var flag := MeshInstance3D.new()
+			flag.mesh = flag_mesh
+			flag.material_override = red_mat if side < 0.0 else blue_mat
+			flag.position = Vector3(0.45 * side, 1.85, 0.0)
+			gate.add_child(flag)
+		z += 42.0
+		idx += 1
+
+func _build_arches() -> void:
+	_make_arch(TrackMath.SPAWN_Z + 9.0, "START", Color(0.10, 0.22, 0.48), Color(0.82, 0.16, 0.14))
+	_make_arch(TrackMath.FINISH_Z, "FINISH", Color(0.62, 0.10, 0.10), Color(0.90, 0.90, 0.92))
+
+func _make_arch(z: float, text: String, banner_color: Color, post_color: Color) -> void:
+	var x := TrackMath.center_x(z)
+	var y := TrackMath.terrain_height(x, z)
+	var root := Node3D.new()
+	root.name = ("StartArch" if text == "START" else "FinishArch")
+	root.position = Vector3(x, y, z)
+	root.rotation.y = TrackMath.track_yaw(z)
+	slope.add_child(root)
+
+	var post_mesh := CylinderMesh.new()
+	post_mesh.top_radius = 0.30
+	post_mesh.bottom_radius = 0.38
+	post_mesh.height = 8.0
+	post_mesh.radial_segments = 10
+	var post_mat := StandardMaterial3D.new()
+	post_mat.albedo_color = post_color
+	post_mat.roughness = 0.55
+	var banner_mat := StandardMaterial3D.new()
+	banner_mat.albedo_color = banner_color
+	banner_mat.roughness = 0.8
+
+	for side in [-1.0, 1.0]:
+		var post := MeshInstance3D.new()
+		post.mesh = post_mesh
+		post.material_override = post_mat
+		post.position = Vector3(8.6 * side, 4.0, 0.0)
+		root.add_child(post)
+
+	var banner_mesh := BoxMesh.new()
+	banner_mesh.size = Vector3(17.6, 2.1, 0.28)
+	var banner := MeshInstance3D.new()
+	banner.mesh = banner_mesh
+	banner.material_override = banner_mat
+	banner.position = Vector3(0.0, 6.1, 0.0)
+	root.add_child(banner)
+
+	for side in [-1.0, 1.0]:
+		var label := Label3D.new()
+		label.text = text
+		label.font_size = 120
+		label.pixel_size = 0.014
+		label.modulate = Color(1.0, 1.0, 1.0)
+		label.outline_size = 18
+		label.outline_modulate = Color(0.05, 0.05, 0.08)
+		label.shaded = false
+		label.double_sided = false
+		label.position = Vector3(0.0, 6.1, 0.17 * side)
+		label.rotation.y = 0.0 if side > 0.0 else PI
+		root.add_child(label)
+
+func _build_markers() -> void:
+	var start := Marker3D.new()
+	start.name = "StartMarker"
+	start.position = TrackMath.spawn_position()
+	slope.add_child(start)
+
+	var finish := Marker3D.new()
+	finish.name = "FinishLine"
+	finish.position = TrackMath.finish_position()
+	slope.add_child(finish)
+
+func _build_snowfall() -> void:
+	var p := CPUParticles3D.new()
+	p.name = "Snowfall"
+	p.amount = 260
+	p.lifetime = 4.0
+	p.preprocess = 2.0
+	p.local_coords = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(26.0, 8.0, 26.0)
+	p.direction = Vector3(0.18, -1.0, 0.05)
+	p.spread = 18.0
+	p.initial_velocity_min = 1.1
+	p.initial_velocity_max = 2.4
+	p.gravity = Vector3(0.7, -0.5, 0.2)
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.3
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.07, 0.07)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.albedo_color = Color(1.0, 1.0, 1.0, 0.85)
+	mat.albedo_texture = _soft_dot_texture()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	quad.material = mat
+	p.mesh = quad
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1.0, 1.0, 1.0, 0.0))
+	grad.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	grad.add_point(0.2, Color(1.0, 1.0, 1.0, 0.8))
+	grad.add_point(0.8, Color(1.0, 1.0, 1.0, 0.8))
+	p.color_ramp = grad
+	add_child(p)
+
+func _soft_dot_texture() -> GradientTexture2D:
+	var g := Gradient.new()
+	g.set_color(0, Color(1.0, 1.0, 1.0, 1.0))
+	g.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.width = 32
+	t.height = 32
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	return t
