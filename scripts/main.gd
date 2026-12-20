@@ -16,6 +16,7 @@ var hud: RaceHud
 var state: RaceState = RaceState.RACING
 var race_time: float = 0.0
 var _restart_cooldown: float = 0.0
+var _stuck_time: float = 0.0
 var _snowfall: Node3D
 
 func _ready() -> void:
@@ -51,6 +52,14 @@ func _physics_process(delta: float) -> void:
 			race_time += delta
 			if hud != null:
 				hud.set_stats(race_time, player.current_speed)
+			# Nudge a stuck skier back onto the track centre line.
+			if player.current_speed < 1.0 and player.grounded:
+				_stuck_time += delta
+				if _stuck_time > 4.0:
+					player.recover_to_track()
+					_stuck_time = 0.0
+			else:
+				_stuck_time = 0.0
 			var p := player.global_position
 			if p.z >= TrackMath.FINISH_Z:
 				_finish_race(false)

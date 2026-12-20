@@ -82,7 +82,7 @@ func _build_sky_and_sun() -> void:
 	sun.light_energy = 1.45
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 130.0
+	sun.directional_shadow_max_distance = 100.0
 	sun.directional_shadow_blend_splits = true
 	sun.shadow_bias = 0.05
 	sun.shadow_normal_bias = 1.4
@@ -204,6 +204,8 @@ func _build_trees() -> void:
 	mmi.name = "PineForest"
 	mmi.multimesh = mm
 	mmi.material_override = _prop_material()
+	mmi.visibility_range_end = 240.0
+	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	slope.add_child(mmi)
 
 	var tree_body := StaticBody3D.new()
@@ -421,7 +423,7 @@ func _build_markers() -> void:
 func _build_snowfall() -> void:
 	var p := CPUParticles3D.new()
 	p.name = "Snowfall"
-	p.amount = 260
+	p.amount = 200
 	p.lifetime = 4.0
 	p.preprocess = 2.0
 	p.local_coords = false

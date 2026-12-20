@@ -34,14 +34,8 @@ void vertex() {
 void fragment() {
 	vec2 p = world_pos.xz;
 	float n1 = vnoise(p * 0.12);
-	float n2 = vnoise(p * 0.9);
-	float n3 = vnoise(p * 4.0);
-	vec3 col = mix(snow_shadow_color, snow_color, clamp(0.55 + 0.35 * n1 + 0.15 * n2, 0.0, 1.0));
-	ALBEDO = col;
-	ROUGHNESS = clamp(0.58 + 0.3 * n2 - 0.22 * n3, 0.25, 0.95);
-	SPECULAR = 0.4;
 
-	// Procedural snow relief: perturb the normal with the noise gradient.
+	// Snow relief: perturb the normal with a single noise field and gradient.
 	vec2 q = p * 0.9;
 	float e = 0.09;
 	float h0 = vnoise(q);
@@ -50,7 +44,12 @@ void fragment() {
 	vec3 wn = normalize(world_normal + vec3(h0 - hx, 0.0, h0 - hz) * 2.6);
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 
-	// View-dependent snow glints on tiny facets, faded with distance.
+	vec3 col = mix(snow_shadow_color, snow_color, clamp(0.55 + 0.32 * n1 + 0.18 * h0, 0.0, 1.0));
+	ALBEDO = col;
+	ROUGHNESS = clamp(0.58 + 0.30 * h0 - 0.14 * n1, 0.25, 0.95);
+	SPECULAR = 0.4;
+
+	// View-dependent snow glints, faded with distance to avoid aliasing.
 	vec3 view_dir = normalize(CAMERA_POSITION_WORLD - world_pos);
 	vec3 h = normalize(view_dir + normalize(sun_dir));
 	float glint = pow(max(dot(wn, h), 0.0), 90.0);

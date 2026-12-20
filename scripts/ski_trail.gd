@@ -4,8 +4,8 @@ class_name SkiTrail
 ## Two thin ski tracks pressed into the snow behind the player. Rebuilds an
 ## ImmediateMesh ribbon from recent grounded positions.
 
-const MAX_POINTS := 220
-const SAMPLE_DISTANCE := 0.5
+const MAX_POINTS := 120
+const SAMPLE_DISTANCE := 0.7
 
 var _segments: Array = []  # each entry: Array of [left ski pair, right ski pair]
 var _im: ImmediateMesh

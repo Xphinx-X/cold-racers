@@ -4,14 +4,13 @@ class_name SkiController
 
 ## Downhill skiing controller for Cold Racers.
 ##
-## - Auto-accelerates downhill, left/right steering changes heading.
-## - Jump button, air control, collisions with obstacles and terrain.
-## - Ramps give an extra launch when leaving the ramp surface.
-## - Snow spray, ski trails and skier lean/look.
+## - Gravity pulls the skier down the slope; drag sets the terminal speed.
+## - Steering carves left/right and scrubs a little speed.
+## - Jump button, air control, ramp launches, obstacle collisions.
+## - Snow spray, ski trails and slope-aligned skier visual.
 
 @export var max_speed: float = GameConstants.MAX_SPEED
 @export var steering_speed: float = GameConstants.STEERING_SPEED
-@export var acceleration: float = GameConstants.SLOPE_ACCELERATION
 @export var jump_velocity: float = GameConstants.JUMP_VELOCITY
 
 var grounded: bool = false
@@ -23,9 +22,9 @@ var visual: SkierVisual
 var _spray: CPUParticles3D
 var _trail: SkiTrail
 var _was_on_ramp := false
+var _last_floor_normal := Vector3.UP
 var _trail_last := Vector3.ZERO
 var _has_trail_last := false
-var _air_time := 0.0
 
 func _ready() -> void:
 	floor_max_angle = deg_to_rad(50.0)
@@ -107,14 +106,20 @@ func _soft_dot_texture() -> GradientTexture2D:
 func end_race() -> void:
 	race_active = false
 
+func recover_to_track() -> void:
+	var z := global_position.z
+	var x := TrackMath.center_x(z)
+	global_position = Vector3(x, TrackMath.terrain_height(x, z) + 0.4, z)
+	rotation.y = TrackMath.track_yaw(z)
+	velocity = Vector3.ZERO
+	current_speed = 6.0
+
 func _physics_process(delta: float) -> void:
 	grounded = is_on_floor()
 	var on_ramp := _check_ramp() if grounded else false
 	steer_input = 0.0
 	if race_active:
 		_steer(delta)
-	else:
-		current_speed = move_toward(current_speed, 0.0, 20.0 * delta)
 
 	var jumped := false
 	if grounded and race_active and Input.is_action_just_pressed("ui_accept"):
@@ -122,12 +127,23 @@ func _physics_process(delta: float) -> void:
 		grounded = false
 		jumped = true
 
+	var forward := global_transform.basis.z.normalized()
 	if grounded:
-		current_speed = move_toward(current_speed, max_speed, acceleration * delta)
+		if race_active:
+			var n := get_floor_normal()
+			_last_floor_normal = n
+			var gravity_vec := Vector3(0.0, -GameConstants.GRAVITY, 0.0)
+			var downhill := gravity_vec - n * gravity_vec.dot(n)
+			var along := downhill.dot(forward) * GameConstants.SLOPE_GRIP
+			var drag := GameConstants.DRAG_COEFFICIENT * current_speed * current_speed
+			current_speed = clampf(current_speed + (along - drag) * delta, 0.0, max_speed)
+			if absf(steer_input) > 0.0:
+				current_speed = maxf(0.0, current_speed - absf(steer_input) * current_speed * GameConstants.STEER_SCRUB * delta)
+		else:
+			current_speed = move_toward(current_speed, 0.0, 16.0 * delta)
 	else:
 		current_speed = maxf(current_speed, 0.0)
 
-	var forward := global_transform.basis.z.normalized()
 	var target := forward * current_speed
 	if grounded:
 		velocity.x = target.x
@@ -143,16 +159,21 @@ func _physics_process(delta: float) -> void:
 
 	var now_grounded := is_on_floor()
 	if _was_on_ramp and not now_grounded and race_active and not jumped:
-		velocity.y = maxf(velocity.y, current_speed * 0.36 + 1.0)
+		var n := _last_floor_normal
+		var f := global_basis.z
+		var rise := clampf(-(n.x * f.x + n.z * f.z) / maxf(n.y, 0.1), 0.0, 0.6)
+		velocity.y = maxf(velocity.y, current_speed * rise + 2.2)
+	if now_grounded:
+		for i in range(get_slide_collision_count()):
+			var col := get_slide_collision(i)
+			if absf(col.get_normal().y) < 0.55:
+				current_speed *= 0.9
+				break
 	_was_on_ramp = on_ramp and now_grounded
 	grounded = now_grounded
-	if grounded:
-		_air_time = 0.0
-	else:
-		_air_time += delta
 
-	_update_effects(delta)
-	_update_visual(delta, jumped)
+	_update_effects()
+	_update_visual(delta)
 
 func _steer(delta: float) -> void:
 	var input_right := Input.get_axis("ui_left", "ui_right")
@@ -160,7 +181,9 @@ func _steer(delta: float) -> void:
 	if input_right == 0.0:
 		return
 	var factor := 1.0 if grounded else GameConstants.AIR_CONTROL_FACTOR
-	rotate_y(-input_right * steering_speed * factor * delta)
+	var speed_ratio := clampf(current_speed / max_speed, 0.0, 1.0)
+	var rate := lerpf(1.15, 0.85, speed_ratio)
+	rotate_y(-input_right * steering_speed * rate * factor * delta)
 
 func _check_ramp() -> bool:
 	var space := get_world_3d().direct_space_state
@@ -174,7 +197,7 @@ func _check_ramp() -> bool:
 	var collider: Object = hit.get("collider")
 	return collider != null and collider.is_in_group("jump_ramp")
 
-func _update_effects(_delta: float) -> void:
+func _update_effects() -> void:
 	var fast_enough := grounded and current_speed > 6.0 and race_active
 	_spray.emitting = fast_enough
 	if fast_enough:
@@ -196,16 +219,23 @@ func _update_effects(_delta: float) -> void:
 			_trail.break_segment()
 			_has_trail_last = false
 
-func _update_visual(delta: float, jumped: bool) -> void:
+func _update_visual(delta: float) -> void:
 	if visual == null:
 		return
-	var target_lean := 0.38 * steer_input if race_active else 0.0
+	var target_lean := 0.42 * steer_input if race_active else 0.0
 	if not grounded:
-		target_lean *= 0.5
-	var cur := visual.body.rotation.z
-	visual.body.rotation.z = lerpf(cur, target_lean, clampf(10.0 * delta, 0.0, 1.0))
-	var target_pitch := 0.05 + current_speed * 0.003
-	if not grounded:
-		target_pitch = 0.18 if not jumped else 0.10
+		target_lean *= 0.55
+	visual.body.rotation.z = lerpf(visual.body.rotation.z, target_lean, clampf(10.0 * delta, 0.0, 1.0))
+
+	var target_pitch := 0.0
+	if grounded:
+		var n_local := (global_transform.basis.inverse() * _last_floor_normal).normalized()
+		target_pitch = atan2(n_local.z, n_local.y)
+	else:
+		target_pitch = clampf(-velocity.y * 0.02, -0.22, 0.32)
 	visual.body.rotation.x = lerpf(visual.body.rotation.x, target_pitch, clampf(8.0 * delta, 0.0, 1.0))
-	visual.body.position.y = lerpf(visual.body.position.y, -0.05 * clampf(current_speed / max_speed, 0.0, 1.0), clampf(6.0 * delta, 0.0, 1.0))
+
+	var crouch := 0.02
+	if grounded:
+		crouch = 0.02 + 0.05 * clampf(current_speed / max_speed, 0.0, 1.0) + 0.02 * absf(steer_input)
+	visual.body.position.y = lerpf(visual.body.position.y, -crouch, clampf(6.0 * delta, 0.0, 1.0))

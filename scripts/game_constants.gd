@@ -17,6 +17,12 @@ const JUMP_VELOCITY := 10.5
 const FRICTION_ON_GROUND := 0.92
 const FRICTION_IN_AIR := 0.98
 
+## Slope / snow physics
+
+const SLOPE_GRIP := 0.92
+const DRAG_COEFFICIENT := 0.0062
+const STEER_SCRUB := 0.22
+
 ## World units scale
 
 const METERS_PER_UNIT := 1.0
