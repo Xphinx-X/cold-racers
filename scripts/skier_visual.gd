@@ -12,6 +12,11 @@ var body: Node3D
 
 const FEET_Y := -0.85
 
+var _skis_root: Node3D
+var _torso_group: Node3D
+var _poles: Array[Node3D] = []
+var _anim_time := 0.0
+
 func _ready() -> void:
 	body = Node3D.new()
 	body.name = "Body"
@@ -31,12 +36,15 @@ func _build() -> void:
 	var bib := _mat(bib_color, 0.7, 0.0, 0.2)
 
 	# ----- skis, bindings, boots
+	_skis_root = Node3D.new()
+	_skis_root.name = "SkisRoot"
+	body.add_child(_skis_root)
 	for side in [-1.0, 1.0]:
 		var x: float = 0.17 * side
-		_part(body, "Ski", _box(0.115, 0.032, 1.62), ski_mat, Vector3(x, FEET_Y + 0.016, 0.04))
-		var tip := _part(body, "SkiTip", _box(0.115, 0.030, 0.40), ski_mat, Vector3(x, FEET_Y + 0.105, 0.97))
+		_part(_skis_root, "Ski", _box(0.115, 0.032, 1.62), ski_mat, Vector3(x, FEET_Y + 0.016, 0.04))
+		var tip := _part(_skis_root, "SkiTip", _box(0.115, 0.030, 0.40), ski_mat, Vector3(x, FEET_Y + 0.105, 0.97))
 		tip.rotation.x = -0.44
-		_part(body, "Binding", _box(0.13, 0.022, 0.44), dark, Vector3(x, FEET_Y + 0.044, 0.04))
+		_part(_skis_root, "Binding", _box(0.13, 0.022, 0.44), dark, Vector3(x, FEET_Y + 0.044, 0.04))
 		_part(body, "Boot", _box(0.15, 0.16, 0.33), dark, Vector3(x, FEET_Y + 0.14, 0.02))
 		_part(body, "BootCuff", _cylinder(0.082, 0.092, 0.19), pants, Vector3(x, FEET_Y + 0.27, 0.0))
 		_part(body, "Buckle", _box(0.155, 0.028, 0.03), metal, Vector3(x, FEET_Y + 0.17, 0.14))
@@ -60,6 +68,7 @@ func _build() -> void:
 	torso.position = Vector3(0.0, -0.02, 0.0)
 	torso.rotation.x = 0.30
 	body.add_child(torso)
+	_torso_group = torso
 
 	_part(torso, "Torso", _capsule(0.205, 0.76), jacket, Vector3(0.0, 0.34, 0.0))
 	for side in [-1.0, 1.0]:
@@ -109,14 +118,27 @@ func _build() -> void:
 	_part(torso, "GoggleStrap", strap, dark, Vector3(0.0, 0.93, 0.035))
 	_part(torso, "GoggleFrame", _box(0.25, 0.10, 0.05), white, Vector3(0.0, 0.925, 0.165))
 	_part(torso, "Goggles", _box(0.225, 0.075, 0.06), lens, Vector3(0.0, 0.925, 0.185))
+	var stripe_mesh := TorusMesh.new()
+	stripe_mesh.inner_radius = 0.160
+	stripe_mesh.outer_radius = 0.176
+	stripe_mesh.rings = 20
+	stripe_mesh.ring_segments = 8
+	var stripe := _part(torso, "HelmetStripe", stripe_mesh, jacket_dark, Vector3(0.0, 0.93, 0.035))
+	stripe.rotation.x = PI * 0.5
 
-	# ----- ski poles trailing behind
+	# ----- ski poles trailing behind (pivoted for subtle sway)
 	for side in [-1.0, 1.0]:
-		var pole := _part(body, "Pole", _cylinder(0.014, 0.016, 1.28), metal, Vector3(0.43 * side, -0.37, -0.10))
+		var pole_pivot := Node3D.new()
+		pole_pivot.name = "PolePivot"
+		pole_pivot.position = Vector3(0.43 * side, -0.37, -0.10)
+		body.add_child(pole_pivot)
+		var pole := _part(pole_pivot, "Pole", _cylinder(0.014, 0.016, 1.28), metal, Vector3.ZERO)
 		pole.rotation.x = 0.78
 		pole.rotation.z = -0.05 * side
-		_part(body, "PoleBasket", _cylinder(0.055, 0.055, 0.022), dark, Vector3(0.455 * side, -0.78, -0.455))
+		var basket := _part(pole_pivot, "PoleBasket", _cylinder(0.055, 0.055, 0.022), dark, Vector3(0.025 * side, -0.41, -0.355))
+		basket.rotation.x = 0.78
 		_part(body, "PoleGrip", _cylinder(0.028, 0.03, 0.14), dark, Vector3(0.405 * side, 0.04, 0.35))
+		_poles.append(pole_pivot)
 
 func _mat(color: Color, roughness: float, metallic: float = 0.0, rim: float = 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -166,3 +188,22 @@ func _part(parent: Node3D, part_name: String, mesh: Mesh, mat: Material, pos: Ve
 	mi.position = pos
 	parent.add_child(mi)
 	return mi
+
+## Procedural movement: skis carve toward the turn, poles sway, torso tucks.
+func animate(delta: float, steer: float, speed_ratio: float, grounded: bool) -> void:
+	_anim_time += delta * (1.0 + speed_ratio * 5.0)
+	if _skis_root != null:
+		var target_yaw := steer * 0.20 if grounded else steer * 0.08
+		_skis_root.rotation.y = lerpf(_skis_root.rotation.y, target_yaw, clampf(10.0 * delta, 0.0, 1.0))
+	for i in range(_poles.size()):
+		var sway := sin(_anim_time * 2.2 + float(i) * 0.7) * 0.035
+		if not grounded:
+			sway *= 0.4
+		_poles[i].rotation.x = lerpf(_poles[i].rotation.x, sway, clampf(8.0 * delta, 0.0, 1.0))
+	if _torso_group != null:
+		var target_tuck := 0.30 + 0.07 * speed_ratio
+		if not grounded:
+			target_tuck = 0.22
+		_torso_group.rotation.x = lerpf(_torso_group.rotation.x, target_tuck, clampf(6.0 * delta, 0.0, 1.0))
+		var bob := sin(_anim_time * 1.7) * 0.008 * speed_ratio if grounded else 0.0
+		_torso_group.position.y = lerpf(_torso_group.position.y, -0.02 + bob, clampf(8.0 * delta, 0.0, 1.0))

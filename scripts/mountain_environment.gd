@@ -6,6 +6,8 @@ class_name MountainEnvironment
 ## flags, start/finish arches, lighting, sky, fog and falling snow.
 
 const SNOW_SHADER := preload("res://shaders/snow.gdshader")
+const SKY_SHADER := preload("res://shaders/sky.gdshader")
+const FLAG_SHADER := preload("res://shaders/flag.gdshader")
 const CELL_X := 3.5
 const CELL_Z := 4.0
 
@@ -22,6 +24,7 @@ func _ready() -> void:
 	_build_terrain()
 	_build_distant_mountains()
 	_build_trees()
+	_build_boulders()
 	_build_rocks()
 	_build_ramps()
 	_build_gates()
@@ -32,25 +35,22 @@ func _ready() -> void:
 # ---------------------------------------------------------------- sky and sun
 
 func _build_sky_and_sun() -> void:
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.14, 0.34, 0.68)
-	sky_mat.sky_horizon_color = Color(0.68, 0.81, 0.94)
-	sky_mat.sky_curve = 0.12
-	sky_mat.sky_energy_multiplier = 1.0
-	sky_mat.ground_bottom_color = Color(0.52, 0.62, 0.78)
-	sky_mat.ground_horizon_color = Color(0.72, 0.83, 0.94)
-	sky_mat.ground_curve = 0.08
-	sky_mat.sun_angle_max = 8.0
-	sky_mat.sun_curve = 0.08
+	var sky_mat := ShaderMaterial.new()
+	sky_mat.shader = SKY_SHADER
+	sky_mat.set_shader_parameter("zenith_color", Color(0.07, 0.22, 0.52))
+	sky_mat.set_shader_parameter("horizon_color", Color(0.72, 0.84, 0.95))
+	sky_mat.set_shader_parameter("ground_color", Color(0.52, 0.63, 0.80))
+	sky_mat.set_shader_parameter("sun_color", Color(1.0, 0.93, 0.80))
 
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.9
+	env.ambient_light_energy = 0.85
 	env.ambient_light_sky_contribution = 1.0
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
@@ -59,7 +59,7 @@ func _build_sky_and_sun() -> void:
 	env.fog_light_color = Color(0.70, 0.82, 0.95)
 	env.fog_light_energy = 1.0
 	env.fog_sun_scatter = 0.3
-	env.fog_density = 0.0012
+	env.fog_density = 0.0010
 	env.fog_aerial_perspective = 0.45
 	env.fog_sky_affect = 0.35
 	env.glow_enabled = true
@@ -87,6 +87,14 @@ func _build_sky_and_sun() -> void:
 	sun.shadow_bias = 0.05
 	sun.shadow_normal_bias = 1.4
 	add_child(sun)
+
+	var fill := DirectionalLight3D.new()
+	fill.name = "SkyFill"
+	fill.rotation_degrees = Vector3(48.0, -22.0, 0.0)
+	fill.light_color = Color(0.62, 0.76, 1.0)
+	fill.light_energy = 0.28
+	fill.shadow_enabled = false
+	add_child(fill)
 
 	_snow_mat = ShaderMaterial.new()
 	_snow_mat.shader = SNOW_SHADER
@@ -165,11 +173,11 @@ func _build_trees() -> void:
 
 	# Forest on both banks, kept clear of the race corridor.
 	var attempts := 0
-	while transforms.size() < 300 and attempts < 2000:
+	while transforms.size() < 480 and attempts < 3000:
 		attempts += 1
 		var z := rng.randf_range(TrackMath.TERRAIN_Z_MIN + 8.0, TrackMath.TERRAIN_Z_MAX - 8.0)
 		var side := 1.0 if rng.randf() < 0.5 else -1.0
-		var outside := rng.randf_range(3.5, 58.0)
+		var outside := rng.randf_range(3.0, 52.0)
 		var x := TrackMath.center_x(z) + side * (TrackMath.half_width(z) + outside)
 		if absf(x) > TrackMath.TERRAIN_X_HALF - 4.0:
 			continue
@@ -204,8 +212,6 @@ func _build_trees() -> void:
 	mmi.name = "PineForest"
 	mmi.multimesh = mm
 	mmi.material_override = _prop_material()
-	mmi.visibility_range_end = 240.0
-	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	slope.add_child(mmi)
 
 	var tree_body := StaticBody3D.new()
@@ -219,6 +225,38 @@ func _build_trees() -> void:
 		cs.shape = shape
 		cs.position = c["pos"]
 		tree_body.add_child(cs)
+
+func _build_boulders() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261
+	var mat := _prop_material()
+	for variant in range(3):
+		var mesh := MeshFactory.make_rock_mesh(rng.randf_range(0.0, 30.0), 1.2)
+		var transforms: Array[Transform3D] = []
+		for i in range(28):
+			var z := rng.randf_range(TrackMath.TERRAIN_Z_MIN + 10.0, TrackMath.TERRAIN_Z_MAX - 10.0)
+			var side := 1.0 if rng.randf() < 0.5 else -1.0
+			var outside := rng.randf_range(4.0, 42.0)
+			var x := TrackMath.center_x(z) + side * (TrackMath.half_width(z) + outside)
+			if absf(x) > TrackMath.TERRAIN_X_HALF - 3.0:
+				continue
+			var y := TrackMath.terrain_height(x, z)
+			var s := rng.randf_range(0.55, 2.2) * (0.55 if outside < 7.0 else 1.0)
+			var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(s, s * rng.randf_range(0.7, 1.05), s))
+			transforms.append(Transform3D(basis, Vector3(x, y + 0.22 * s, z)))
+		if transforms.is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = transforms.size()
+		for i in range(transforms.size()):
+			mm.set_instance_transform(i, transforms[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "BankBoulders%d" % variant
+		mmi.multimesh = mm
+		mmi.material_override = mat
+		slope.add_child(mmi)
 
 func _build_rocks() -> void:
 	var layout := [
@@ -316,14 +354,12 @@ func _build_gates() -> void:
 	pole_mat.albedo_color = Color(0.92, 0.93, 0.95)
 	pole_mat.roughness = 0.5
 	pole_mat.metallic = 0.4
-	var red_mat := StandardMaterial3D.new()
-	red_mat.albedo_color = Color(0.86, 0.12, 0.12)
-	red_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	red_mat.roughness = 0.8
-	var blue_mat := StandardMaterial3D.new()
-	blue_mat.albedo_color = Color(0.10, 0.32, 0.82)
-	blue_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	blue_mat.roughness = 0.8
+	var red_mat := ShaderMaterial.new()
+	red_mat.shader = FLAG_SHADER
+	red_mat.set_shader_parameter("flag_color", Color(0.86, 0.12, 0.12))
+	var blue_mat := ShaderMaterial.new()
+	blue_mat.shader = FLAG_SHADER
+	blue_mat.set_shader_parameter("flag_color", Color(0.10, 0.32, 0.82))
 
 	var gates_root := Node3D.new()
 	gates_root.name = "CourseFlags"

@@ -8,36 +8,42 @@ static func make_rock_mesh(seed_value: float, radius: float = 1.6) -> ArrayMesh:
 	var sphere := SphereMesh.new()
 	sphere.radius = radius
 	sphere.height = radius * 1.9
-	sphere.radial_segments = 18
-	sphere.rings = 9
+	sphere.radial_segments = 20
+	sphere.rings = 10
 	var arrays := sphere.get_mesh_arrays()
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(0)
+	var positions: Array[Vector3] = []
+	var colors: Array[Color] = []
 	for v in verts:
 		var d := v.normalized()
 		var k := 1.0 \
-			+ 0.26 * sin(d.x * 5.1 + seed_value) \
-			+ 0.18 * sin(d.y * 4.3 + seed_value * 1.7) \
-			+ 0.16 * sin(d.z * 6.7 + seed_value * 2.3)
-		k = clampf(k, 0.70, 1.26)
-		var p := Vector3(v.x * k, v.y * k * 0.84, v.z * k)
-		st.set_color(_rock_color(d, seed_value))
-		st.add_vertex(p)
-	for idx in indices:
-		st.add_index(idx)
+			+ 0.30 * sin(d.x * 5.1 + seed_value) \
+			+ 0.22 * sin(d.y * 4.3 + seed_value * 1.7) \
+			+ 0.20 * sin(d.z * 6.7 + seed_value * 2.3) \
+			+ 0.12 * sin((d.x + d.z) * 11.0 + seed_value * 0.7)
+		k = clampf(k, 0.62, 1.38)
+		positions.append(Vector3(v.x * k, v.y * k * 0.84, v.z * k))
+		colors.append(_rock_color(d, seed_value))
+
+	# Unindexed triangles + flat normals give faceted, chiselled boulders.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(0, indices.size(), 3):
+		for k in range(3):
+			var idx := indices[i + k]
+			st.set_color(colors[idx])
+			st.add_vertex(positions[idx])
 	st.generate_normals()
 	return st.commit()
 
 static func _rock_color(d: Vector3, seed_value: float) -> Color:
-	var rock_dark := Color(0.23, 0.25, 0.30)
-	var rock_light := Color(0.40, 0.42, 0.47)
+	var rock_dark := Color(0.16, 0.18, 0.23)
+	var rock_light := Color(0.33, 0.35, 0.40)
 	var rock_t := 0.5 + 0.5 * sin(d.x * 7.0 + d.z * 5.0 + seed_value)
 	var base := rock_dark.lerp(rock_light, rock_t)
-	var snow_t := smoothstep(0.30, 0.68, d.y + 0.12 * sin(d.x * 6.0 + seed_value))
+	var snow_t := smoothstep(0.52, 0.84, d.y + 0.10 * sin(d.x * 6.0 + seed_value))
 	return base.lerp(Color(0.83, 0.89, 0.97), snow_t)
 
 static func make_pine_mesh() -> ArrayMesh:
@@ -51,9 +57,11 @@ static func make_pine_mesh() -> ArrayMesh:
 	var green_tip := Color(0.16, 0.34, 0.19)
 	var snow_tip := Color(0.84, 0.90, 0.97)
 
-	_add_cone(st, 1.15, 1.70, 2.5, 8, green, green_tip.lerp(snow_tip, 0.45))
-	_add_cone(st, 2.45, 1.30, 2.2, 8, green, green_tip.lerp(snow_tip, 0.65))
-	_add_cone(st, 3.65, 0.90, 2.0, 8, green, snow_tip)
+	_add_cone(st, 1.10, 1.66, 2.10, 8, green, green_tip.lerp(snow_tip, 0.35))
+	_add_cone(st, 1.90, 1.45, 1.90, 8, green, green_tip.lerp(snow_tip, 0.50))
+	_add_cone(st, 2.75, 1.20, 1.80, 8, green, green_tip.lerp(snow_tip, 0.65))
+	_add_cone(st, 3.55, 0.95, 1.70, 8, green, green_tip.lerp(snow_tip, 0.80))
+	_add_cone(st, 4.30, 0.72, 1.60, 8, green, snow_tip)
 
 	st.generate_normals()
 	return st.commit()
@@ -119,13 +127,13 @@ static func make_mountain_range() -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 987654
-	var peaks := 72
+	var peaks := 84
 	for i in range(peaks):
-		var angle := TAU * float(i) / float(peaks) + rng.randf_range(-0.05, 0.05)
-		var dist := rng.randf_range(1080.0, 1550.0)
+		var angle := TAU * float(i) / float(peaks) + rng.randf_range(-0.04, 0.04)
+		var dist := rng.randf_range(840.0, 1280.0)
 		var base_center := Vector3(cos(angle) * dist, -230.0, 80.0 + sin(angle) * dist)
-		var peak_h := rng.randf_range(210.0, 400.0)
-		var base_r := rng.randf_range(260.0, 480.0)
+		var peak_h := rng.randf_range(220.0, 420.0)
+		var base_r := rng.randf_range(240.0, 430.0)
 		_add_mountain(st, base_center, base_r, peak_h, angle)
 
 	st.generate_normals()
@@ -163,11 +171,12 @@ static func _add_mountain(st: SurfaceTool, base_center: Vector3, base_radius: fl
 		_add_mountain_tri(st, p0, p1, apex, snow_line)
 
 static func _mountain_color(y: float, snow_line: float) -> Color:
-	var rock := Color(0.27, 0.34, 0.48)
-	var snow := Color(0.92, 0.95, 1.0)
-	return rock.lerp(snow, smoothstep(snow_line - 50.0, snow_line + 70.0, y))
+	var rock := Color(0.30, 0.35, 0.46)
+	var snow := Color(0.93, 0.96, 1.0)
+	return rock.lerp(snow, smoothstep(snow_line - 45.0, snow_line + 55.0, y))
 
 static func _add_mountain_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, snow_line: float) -> void:
 	var n := (b - a).cross(c - a).normalized()
-	var shade := 0.78 + 0.22 * absf(n.dot(Vector3(0.35, 0.75, 0.45).normalized()))
+	var sun_to := Vector3(-0.22, 0.77, -0.60).normalized()
+	var shade := 0.62 + 0.38 * clampf(n.dot(sun_to) * 0.5 + 0.5, 0.0, 1.0)
 	_add_tri(st, a, b, c, _mountain_color(a.y, snow_line) * shade, _mountain_color(b.y, snow_line) * shade, _mountain_color(c.y, snow_line) * shade)

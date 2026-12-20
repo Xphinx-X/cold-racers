@@ -235,7 +235,9 @@ func _update_visual(delta: float) -> void:
 		target_pitch = clampf(-velocity.y * 0.02, -0.22, 0.32)
 	visual.body.rotation.x = lerpf(visual.body.rotation.x, target_pitch, clampf(8.0 * delta, 0.0, 1.0))
 
+	var speed_ratio := clampf(current_speed / max_speed, 0.0, 1.0)
 	var crouch := 0.02
 	if grounded:
-		crouch = 0.02 + 0.05 * clampf(current_speed / max_speed, 0.0, 1.0) + 0.02 * absf(steer_input)
+		crouch = 0.02 + 0.05 * speed_ratio + 0.02 * absf(steer_input)
 	visual.body.position.y = lerpf(visual.body.position.y, -crouch, clampf(6.0 * delta, 0.0, 1.0))
+	visual.animate(delta, steer_input if race_active else 0.0, speed_ratio, grounded)
