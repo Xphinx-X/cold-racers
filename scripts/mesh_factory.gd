@@ -135,8 +135,20 @@ static func make_ramp_mesh(width: float, length: float, height: float) -> ArrayM
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(-1)
 	var left_top := _snow_data(0.0)
-	var center_top := _snow_data(0.5)
 	var right_top := _snow_data(1.0)
+	# Sides, back slope and underside use powder snow data so they read as snow.
+	var bank_side := _snow_data(0.5, 0.0)
+
+	# The kicker is a closed snow wedge: behind the lip a steep (~55 degree)
+	# back face runs down into the hillside and the base sits below the terrain,
+	# so there is no visible gap from the side, behind or underneath. The back
+	# face is steeper than the controller's floor limit, so riding off the lip
+	# still becomes a jump instead of sticking to the back face.
+	var back_tan := 1.43
+	var back_run := (height + 0.27 * length + 1.6) / (back_tan - 0.27)
+	var back_z := length + back_run
+	var back_y := -(0.27 * back_z + 1.6)
+	var front_base_y := -1.2
 
 	# Top deck: low at z = 0, high at z = length.
 	var fl := Vector3(-hw, 0.0, 0.0)
@@ -146,14 +158,24 @@ static func make_ramp_mesh(width: float, length: float, height: float) -> ArrayM
 	_add_tri(st, fl, fr, tr, left_top, right_top, right_top)
 	_add_tri(st, fl, tr, tl, left_top, right_top, left_top)
 
-	# Sides.
-	var bl := Vector3(-hw, 0.0, length)
-	var br := Vector3(hw, 0.0, length)
-	_add_tri(st, fl, tl, bl, left_top, left_top, left_top)
-	_add_tri(st, fr, br, tr, right_top, right_top, right_top)
-	# Back face.
-	_add_tri(st, bl, tl, tr, center_top, center_top, right_top)
-	_add_tri(st, bl, tr, br, center_top, right_top, right_top)
+	# Base corners buried in the slope.
+	var fl_b := Vector3(-hw, front_base_y, 0.0)
+	var fr_b := Vector3(hw, front_base_y, 0.0)
+	var bl_b := Vector3(-hw, back_y, back_z)
+	var br_b := Vector3(hw, back_y, back_z)
+
+	# Back slope down from the lip into the hill.
+	_add_tri(st, tl, tr, br_b, bank_side, bank_side, bank_side)
+	_add_tri(st, tl, br_b, bl_b, bank_side, bank_side, bank_side)
+	# Left side wall.
+	_add_tri(st, fl_b, fl, tl, bank_side, bank_side, bank_side)
+	_add_tri(st, fl_b, tl, bl_b, bank_side, bank_side, bank_side)
+	# Right side wall.
+	_add_tri(st, fr_b, tr, fr, bank_side, bank_side, bank_side)
+	_add_tri(st, fr_b, br_b, tr, bank_side, bank_side, bank_side)
+	# Underside.
+	_add_tri(st, fl_b, bl_b, br_b, bank_side, bank_side, bank_side)
+	_add_tri(st, fl_b, br_b, fr_b, bank_side, bank_side, bank_side)
 
 	st.generate_normals()
 	return st.commit()

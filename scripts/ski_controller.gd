@@ -38,6 +38,8 @@ var _travel_yaw := 0.0
 var _travel_ready := false
 var _spray_burst_timer := 0.0
 var _crash_cooldown := 0.0
+var _wall_contact_rid := RID()
+var _wall_free_time := 0.0
 
 func _ready() -> void:
 	floor_max_angle = deg_to_rad(50.0)
@@ -249,26 +251,52 @@ func _physics_process(delta: float) -> void:
 		if not was_grounded and race_active and fall_speed > 1.0:
 			_on_land(fall_speed)
 		if race_active:
-			for i in range(get_slide_collision_count()):
-				var col := get_slide_collision(i)
-				var cn := col.get_normal()
-				if absf(cn.y) < 0.55:
-					var nrm_h := Vector3(cn.x, 0.0, cn.z).normalized()
-					# Only a real impact into the surface costs speed; merely
-					# leaning on an obstacle should not drain momentum every tick.
-					var hit_speed := maxf(0.0, -(pre_velocity.x * nrm_h.x + pre_velocity.z * nrm_h.z))
-					if hit_speed > 0.8 and _crash_cooldown <= 0.0:
-						_crash_cooldown = 0.25
-						var into := clampf(hit_speed / maxf(current_speed, 0.1), 0.0, 1.0)
-						var loss := lerpf(GameConstants.WALL_SPEED_LOSS_MIN, GameConstants.WALL_SPEED_LOSS_MAX, into)
-						current_speed *= 1.0 - loss
-						crashed.emit(clampf(0.3 + 0.7 * into, 0.0, 1.0))
-					break
+			_handle_wall_contacts(pre_velocity, delta)
+		else:
+			_wall_contact_rid = RID()
+			_wall_free_time = 0.0
 	_was_on_ramp = on_ramp and now_grounded
 	grounded = now_grounded
 
 	_update_effects(delta)
 	_update_visual(delta)
+
+func _handle_wall_contacts(pre_velocity: Vector3, delta: float) -> void:
+	var wall_rid := RID()
+	var cn_hit := Vector3.ZERO
+	for i in range(get_slide_collision_count()):
+		var col := get_slide_collision(i)
+		var cn := col.get_normal()
+		if absf(cn.y) < 0.55:
+			wall_rid = col.get_collider_rid()
+			cn_hit = cn
+			break
+	if not wall_rid.is_valid():
+		_wall_free_time += delta
+		if _wall_free_time > 0.2:
+			_wall_contact_rid = RID()
+		return
+	var nrm_h := Vector3(cn_hit.x, 0.0, cn_hit.z).normalized()
+	var hit_speed := maxf(0.0, -(pre_velocity.x * nrm_h.x + pre_velocity.z * nrm_h.z))
+	# A fresh contact is a real impact. Staying pressed against or scraping
+	# along the same obstacle is not another hit: no extra shake, just drag.
+	var fresh_contact := wall_rid != _wall_contact_rid or _wall_free_time > 0.2
+	if fresh_contact and hit_speed > 0.8 and _crash_cooldown <= 0.0:
+		_crash_cooldown = 0.25
+		var into := clampf(hit_speed / maxf(current_speed, 0.1), 0.0, 1.0)
+		var loss := lerpf(GameConstants.WALL_SPEED_LOSS_MIN, GameConstants.WALL_SPEED_LOSS_MAX, into)
+		current_speed *= 1.0 - loss
+		crashed.emit(clampf(0.3 + 0.7 * into, 0.0, 1.0))
+	else:
+		current_speed = maxf(0.0, current_speed - GameConstants.WALL_SCRAPE_SLOWDOWN * delta)
+	# Pushing squarely into an obstacle must not let the scalar speed keep
+	# building while the body is actually held still: cap it to real progress.
+	var travel := Vector3(sin(_travel_yaw), 0.0, cos(_travel_yaw))
+	var progress := maxf(0.0, velocity.x * travel.x + velocity.z * travel.z)
+	if progress < current_speed * 0.5:
+		current_speed = progress
+	_wall_contact_rid = wall_rid
+	_wall_free_time = 0.0
 
 func _on_land(impact_speed: float) -> void:
 	var excess := maxf(0.0, impact_speed - 2.5)

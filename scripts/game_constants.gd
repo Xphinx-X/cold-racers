@@ -29,6 +29,7 @@ const LANDING_SPEED_LOSS := 0.012
 const LANDING_ALIGN_LOSS := 0.22
 const WALL_SPEED_LOSS_MIN := 0.12
 const WALL_SPEED_LOSS_MAX := 0.42
+const WALL_SCRAPE_SLOWDOWN := 1.2
 
 ## Groomed piste vs. deep powder
 

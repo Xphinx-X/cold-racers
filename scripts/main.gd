@@ -82,7 +82,8 @@ func _physics_process(delta: float) -> void:
 				_finish_race(true)
 		RaceState.FINISHED, RaceState.DNF:
 			_restart_cooldown -= delta
-			if Input.is_action_just_pressed("ui_cancel"):
+			# Space / Enter or Esc restarts once the results card has settled.
+			if _restart_cooldown <= 0.0 and (Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("ui_cancel")):
 				_restart()
 
 func _finish_race(dnf: bool) -> void:

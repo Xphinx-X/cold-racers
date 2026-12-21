@@ -297,18 +297,21 @@ func _build_rocks() -> void:
 		body.add_to_group("obstacle")
 		slope.add_child(body)
 
+		var rock_mesh := MeshFactory.make_rock_mesh(rng.randf_range(0.0, 50.0), 1.6)
 		var mi := MeshInstance3D.new()
 		mi.name = "Mesh"
-		mi.mesh = MeshFactory.make_rock_mesh(rng.randf_range(0.0, 50.0), 1.6)
+		mi.mesh = rock_mesh
 		mi.material_override = rock_mat
 		mi.scale = Vector3(s, s, s)
 		body.add_child(mi)
 
+		# Fit the collider to the boulder's real silhouette and scale, so its
+		# flanks and corners block the skier instead of letting them ghost
+		# through the edges.
 		var cs := CollisionShape3D.new()
 		cs.name = "Shape"
-		var shape := SphereShape3D.new()
-		shape.radius = 1.45
-		cs.shape = shape
+		cs.shape = rock_mesh.create_convex_shape(true, false)
+		cs.scale = Vector3(s, s, s)
 		body.add_child(cs)
 
 func _build_ramps() -> void:

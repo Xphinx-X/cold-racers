@@ -64,9 +64,14 @@ func _physics_process(delta: float) -> void:
 		var target_roll := -steer * 0.055 * (0.35 + 0.65 * speed)
 		_camera.rotation.z = lerpf(_camera.rotation.z, target_roll, 1.0 - exp(-4.5 * delta))
 
-	if _shake > 0.001:
+	if _shake > 0.0005:
 		var t := Time.get_ticks_msec() * 0.001
-		rotate_object_local(Vector3.RIGHT, sin(t * 61.0) * 0.035 * _shake)
-		rotate_object_local(Vector3.UP, sin(t * 47.0 + 1.3) * 0.025 * _shake)
-		rotate_object_local(Vector3.FORWARD, sin(t * 53.0 + 2.1) * 0.03 * _shake)
-		_shake = lerpf(_shake, 0.0, 1.0 - exp(-6.0 * delta))
+		rotate_object_local(Vector3.RIGHT, sin(t * 58.0) * 0.035 * _shake)
+		rotate_object_local(Vector3.UP, sin(t * 45.0 + 1.3) * 0.022 * _shake)
+		rotate_object_local(Vector3.FORWARD, sin(t * 51.0 + 2.1) * 0.026 * _shake)
+		# One quick jolt that settles smoothly to zero.
+		_shake *= exp(-9.5 * delta)
+		if _shake < 0.004:
+			_shake = 0.0
+	else:
+		_shake = 0.0

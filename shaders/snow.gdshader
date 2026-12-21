@@ -43,7 +43,10 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 p = world_pos.xz;
+	// Steep snow faces (ramp walls) sample noise along height and horizontal
+	// position instead of only XZ, avoiding stretched vertical stripes.
+	float steep = clamp(1.0 - abs(world_normal.y), 0.0, 1.0);
+	vec2 p = mix(world_pos.xz, vec2(world_pos.x + world_pos.z, world_pos.y), smoothstep(0.35, 0.75, steep));
 	float dist = distance(world_pos, CAMERA_POSITION_WORLD);
 	float detail_fade = clamp(1.0 - dist / 90.0, 0.0, 1.0);
 	float piste = clamp(snow_data.r, 0.0, 1.0);
@@ -61,6 +64,7 @@ void fragment() {
 	float hx = fbm2(q + vec2(e, 0.0));
 	float hz = fbm2(q + vec2(0.0, e));
 	float bump = mix(1.6, 3.6, 1.0 - piste_t) * (0.35 + 0.65 * detail_fade);
+	bump *= mix(1.0, 0.5, steep);
 	vec3 wn = normalize(world_normal + vec3(h0 - hx, 0.0, h0 - hz) * bump);
 
 	// Groomed corduroy ridges across the piste, faded before they alias.
