@@ -51,13 +51,19 @@ void sky() {
 	float glow = pow(sd, 18.0) * 0.26 + pow(sd, 140.0) * 0.55;
 	if (LIGHT0_ENABLED) {
 		col += sun_color * (disc * 3.5 + glow);
+		// Warm scatter along the horizon on the sun side.
+		vec2 dxz = normalize(dir.xz + vec2(0.00001));
+		vec2 sxz = normalize(LIGHT0_DIRECTION.xz + vec2(0.00001));
+		float toward = pow(max(dot(dxz, sxz), 0.0), 3.0);
+		col += sun_color * toward * 0.12 * (1.0 - smoothstep(0.0, 0.20, abs(y)));
 	}
 
-	// Thin high-altitude cirrus clouds.
+	// Thin high-altitude cirrus clouds drifting slowly downwind.
 	if (y > 0.015) {
 		vec2 cuv = dir.xz / (y + 0.22);
-		float c1 = fbm(cuv * 1.15 + vec2(11.3, 4.7));
-		float c2 = fbm(cuv * 2.70 + vec2(3.1, 8.9));
+		vec2 drift = vec2(TIME * 0.0032, TIME * 0.0011);
+		float c1 = fbm(cuv * 1.15 + drift + vec2(11.3, 4.7));
+		float c2 = fbm(cuv * 2.70 + drift * 1.8 + vec2(3.1, 8.9));
 		float density = c1 * 0.72 + c2 * 0.28;
 		float cloud = smoothstep(0.46, 0.78, density) * smoothstep(0.01, 0.12, y) * cloud_amount;
 		vec3 lit = mix(vec3(0.74, 0.80, 0.90), vec3(1.0, 0.97, 0.93), 0.35 + 0.65 * sd);

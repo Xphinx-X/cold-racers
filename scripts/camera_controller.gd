@@ -40,20 +40,29 @@ func _physics_process(delta: float) -> void:
 	if not _initialized:
 		_snap()
 		return
+	var speed := 0.0
+	var player := follow_target as SkiController
+	var steer := 0.0
+	if player != null:
+		speed = clampf(player.current_speed / player.max_speed, 0.0, 1.0)
+		steer = player.steer_input if player.race_active else 0.0
+
 	var tpos := follow_target.global_position
 	var behind := -follow_target.global_basis.z.normalized()
-	var target_pos := tpos + behind * camdist + Vector3.UP * camheight
+	# Pull back a little at speed so the mountain opens up ahead.
+	var dist := camdist + 1.4 * speed
+	var target_pos := tpos + behind * dist + Vector3.UP * (camheight + 0.35 * speed)
 	var weight := 1.0 - exp(-smoothness * delta)
 	global_position = global_position.lerp(target_pos, weight)
 	look_at(tpos + Vector3.UP * height_look_offset, Vector3.UP)
 
 	if _camera != null:
-		var speed := 0.0
-		var player := follow_target as SkiController
-		if player != null:
-			speed = clampf(player.current_speed / player.max_speed, 0.0, 1.0)
 		var target_fov := lerpf(base_fov, max_fov, speed)
 		_camera.fov = lerpf(_camera.fov, target_fov, clampf(3.0 * delta, 0.0, 1.0))
+		# Subtle bank into carved turns, like a camera operator leaning with
+		# the skier.
+		var target_roll := -steer * 0.055 * (0.35 + 0.65 * speed)
+		_camera.rotation.z = lerpf(_camera.rotation.z, target_roll, 1.0 - exp(-4.5 * delta))
 
 	if _shake > 0.001:
 		var t := Time.get_ticks_msec() * 0.001

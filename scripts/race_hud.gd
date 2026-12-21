@@ -6,10 +6,14 @@ class_name RaceHud
 signal restart_requested
 
 const FROST_SHADER := preload("res://shaders/frost_panel.gdshader")
+const SPEED_SHADER := preload("res://shaders/speed_lines.gdshader")
 const CARD_SIZE := Vector2(600.0, 470.0)
 
 var timer_label: Label
 var speed_label: Label
+var speed_overlay: ColorRect
+var speed_material: ShaderMaterial
+var _overlay_aspect := Vector2.ZERO
 var results_layer: Control
 var results_card: Control
 var results_title: Label
@@ -20,9 +24,29 @@ var touch_controls: Control
 
 func _ready() -> void:
 	layer = 10
+	_build_speed_overlay()
 	_build_hud()
 	_build_results()
 	_build_touch_controls()
+
+func _build_speed_overlay() -> void:
+	speed_overlay = ColorRect.new()
+	speed_overlay.name = "SpeedOverlay"
+	speed_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	speed_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	speed_overlay.visible = false
+	speed_material = ShaderMaterial.new()
+	speed_material.shader = SPEED_SHADER
+	speed_overlay.material = speed_material
+	add_child(speed_overlay)
+
+func _process(_delta: float) -> void:
+	if speed_material == null:
+		return
+	var vs := get_viewport().get_visible_rect().size
+	if vs != _overlay_aspect and vs.y > 0.0:
+		_overlay_aspect = vs
+		speed_material.set_shader_parameter("aspect", vs.x / vs.y)
 
 func _build_hud() -> void:
 	var root := Control.new()
@@ -275,6 +299,11 @@ func set_stats(time_seconds: float, speed_mps: float) -> void:
 		timer_label.text = format_time(time_seconds)
 	if speed_label != null:
 		speed_label.text = "%d km/h" % int(round(speed_mps * 3.6))
+	if speed_material != null:
+		var ratio := clampf(speed_mps / GameConstants.MAX_SPEED, 0.0, 1.0)
+		var intensity := smoothstep(0.42, 1.0, ratio)
+		speed_material.set_shader_parameter("intensity", intensity)
+		speed_overlay.visible = intensity > 0.01
 
 func show_results(time_seconds: float, dnf: bool) -> void:
 	results_layer.visible = true

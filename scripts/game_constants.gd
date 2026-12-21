@@ -26,8 +26,18 @@ const SNOW_FRICTION := 0.85
 const EDGE_GRIP := 8.5
 const SKID_SCRUB := 1.35
 const LANDING_SPEED_LOSS := 0.012
+const LANDING_ALIGN_LOSS := 0.22
 const WALL_SPEED_LOSS_MIN := 0.12
 const WALL_SPEED_LOSS_MAX := 0.42
+
+## Groomed piste vs. deep powder
+
+const POWDER_FRICTION := 2.6
+const POWDER_DRAG := 1.0
+const POWDER_GRIP := 4.4
+const POWDER_SKID_SCRUB := 2.2
+const CARVE_DRAG := 0.32
+const RAMP_POP := 0.8
 
 ## World units scale
 

@@ -53,9 +53,9 @@ static func make_pine_mesh() -> ArrayMesh:
 
 	_add_cylinder(st, 0.0, 0.15, 1.8, 6, Color(0.20, 0.14, 0.09))
 
-	var dark := Color(0.040, 0.12, 0.065)
-	var mid := Color(0.065, 0.18, 0.095)
-	var tip := Color(0.11, 0.26, 0.13)
+	var dark := Color(0.032, 0.086, 0.052)
+	var mid := Color(0.050, 0.125, 0.072)
+	var tip := Color(0.078, 0.170, 0.096)
 
 	# Overlapping branch tiers with jagged, drooping rims (base y, radius, height).
 	var tiers := [
@@ -176,8 +176,8 @@ static func make_mountain_range() -> ArrayMesh:
 	return st.commit()
 
 static func _add_mountain(st: SurfaceTool, base_center: Vector3, base_radius: float, height: float, seed_angle: float) -> void:
-	var segments := 12
-	var levels := 5
+	var segments := 16
+	var levels := 6
 	var rings: Array = []
 	for l in range(levels):
 		var t := float(l) / float(levels)
@@ -186,10 +186,18 @@ static func _add_mountain(st: SurfaceTool, base_center: Vector3, base_radius: fl
 		var ring: Array = []
 		for s in range(segments):
 			var a := TAU * float(s) / float(segments) + seed_angle
-			var rr := r * (0.80 + 0.30 * sin(a * 3.0 + seed_angle * 4.0) * (1.0 - t))
-			ring.append(Vector3(base_center.x + cos(a) * rr, y, base_center.z + sin(a) * rr))
+			# Broad buttresses plus finer gullies carve a craggier silhouette.
+			var buttress := 0.24 * sin(a * 3.0 + seed_angle * 4.0) * (1.0 - t)
+			var gully := 0.13 * sin(a * 7.0 + seed_angle * 9.0 + float(l) * 1.4)
+			var rr := r * (0.86 + buttress + gully * (0.35 + 0.65 * (1.0 - t)))
+			# Ridge crests wander up and down instead of forming flat rings.
+			var ridge := height * 0.075 * sin(a * 2.0 + seed_angle * 2.6 + float(l) * 0.9) * t * (1.0 - t) * 2.4
+			ring.append(Vector3(base_center.x + cos(a) * rr, y + ridge, base_center.z + sin(a) * rr))
 		rings.append(ring)
-	var apex := Vector3(base_center.x, base_center.y + height, base_center.z)
+	var apex := Vector3(
+		base_center.x + cos(seed_angle * 2.1) * base_radius * 0.05,
+		base_center.y + height,
+		base_center.z + sin(seed_angle * 2.1) * base_radius * 0.05)
 	# Snow caps the upper half; rock faces stay exposed on the lower flanks.
 	var snow_line := base_center.y + height * 0.54
 

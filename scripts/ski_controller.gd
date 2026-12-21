@@ -7,8 +7,10 @@ class_name SkiController
 ## - Gravity pulls the skier down the slope; drag and snow friction limit speed.
 ## - Skis point along the heading, while edge grip pulls travel toward the
 ##   heading. Hard turns skid and scrub speed; clean carved turns keep momentum.
+## - Groomed piste grips and glides; deep powder drags, slips and slows.
 ## - Air time is ballistic; air steering only rotates the skis.
-## - Jump button, ramp launches, obstacle collisions and landing impacts.
+## - Jump button, energy-conserving ramp launches, obstacle collisions and
+##   landing impacts that penalise landing with skis across the travel line.
 ## - Snow spray, ski trails and slope-aligned skier visual.
 
 signal landed(impact_speed: float)
@@ -22,9 +24,11 @@ var grounded: bool = false
 var current_speed: float = 0.0
 var race_active: bool = true
 var steer_input: float = 0.0
+var surface_piste: float = 1.0
 var visual: SkierVisual
 
 var _spray: CPUParticles3D
+var _mist: CPUParticles3D
 var _trail: SkiTrail
 var _was_on_ramp := false
 var _last_floor_normal := Vector3.UP
@@ -62,42 +66,54 @@ func _ensure_visual() -> void:
 	add_child(visual)
 
 func _ensure_effects() -> void:
-	_spray = CPUParticles3D.new()
-	_spray.name = "SnowSpray"
-	_spray.amount = 28
-	_spray.lifetime = 0.6
-	_spray.local_coords = false
-	_spray.position = Vector3(0.0, -0.82, -0.35)
-	_spray.direction = Vector3(0.0, 0.65, -1.0)
-	_spray.spread = 26.0
-	_spray.initial_velocity_min = 2.0
-	_spray.initial_velocity_max = 5.0
-	_spray.gravity = Vector3(0.0, -9.0, 0.0)
-	_spray.scale_amount_min = 0.5
-	_spray.scale_amount_max = 1.25
-	_spray.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	_spray.emission_sphere_radius = 0.2
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.20, 0.20)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.albedo_color = Color(0.95, 0.97, 1.0, 0.85)
-	mat.albedo_texture = _soft_dot_texture()
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.vertex_color_use_as_albedo = true
-	quad.material = mat
-	_spray.mesh = quad
-	var grad := Gradient.new()
-	grad.set_color(0, Color(1.0, 1.0, 1.0, 0.9))
-	grad.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
-	_spray.color_ramp = grad
-	_spray.emitting = false
-	add_child(_spray)
+	# A light dust cloud kicked up while gliding fast, plus a heavier plume
+	# that only fires when carving hard, crossing powder or stomping a landing.
+	_mist = _make_snow_emitter("SnowMist", 24, 0.42, Vector3(0.18, 0.02, 0.08), 0.14, 1.4, 3.0)
+	_mist.position = Vector3(0.0, -0.80, -0.22)
+	_spray = _make_snow_emitter("SnowSpray", 48, 0.85, Vector3(0.20, 0.03, 0.10), 0.23, 2.4, 5.6)
+	_spray.position = Vector3(0.0, -0.79, -0.28)
 
 	_trail = SkiTrail.new()
 	_trail.name = "SkiTrail"
 	add_child(_trail)
+
+func _make_snow_emitter(emitter_name: String, amount: int, lifetime: float, box: Vector3, quad_size: float, vmin: float, vmax: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.name = emitter_name
+	p.amount = amount
+	p.lifetime = lifetime
+	p.local_coords = false
+	p.direction = Vector3(0.0, 0.7, -0.85)
+	p.spread = 24.0
+	p.initial_velocity_min = vmin
+	p.initial_velocity_max = vmax
+	p.gravity = Vector3(0.0, -10.5, 0.0)
+	p.damping_min = 0.6
+	p.damping_max = 1.6
+	p.scale_amount_min = 0.35
+	p.scale_amount_max = 1.15
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = box
+	p.angle_min = -180.0
+	p.angle_max = 180.0
+	var quad := QuadMesh.new()
+	quad.size = Vector2(quad_size, quad_size)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.albedo_color = Color(0.94, 0.97, 1.0, 0.9)
+	mat.albedo_texture = _soft_dot_texture()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	quad.material = mat
+	p.mesh = quad
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1.0, 1.0, 1.0, 0.95))
+	grad.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	p.color_ramp = grad
+	p.emitting = false
+	add_child(p)
+	return p
 
 func _soft_dot_texture() -> GradientTexture2D:
 	var g := Gradient.new()
@@ -177,8 +193,12 @@ func _physics_process(delta: float) -> void:
 		if race_active:
 			var n := get_floor_normal()
 			_last_floor_normal = n
-			# Edge grip pulls the direction of travel toward the ski heading.
-			var grip := GameConstants.EDGE_GRIP * (1.0 - 0.3 * absf(steer_input) * speed_ratio)
+			surface_piste = TrackMath.piste_mask(global_position.x, global_position.z)
+			var powder := 1.0 - surface_piste
+			# Edge grip pulls the direction of travel toward the ski heading;
+			# powder edges slot in less decisively than a groomed piste.
+			var grip_base := lerpf(GameConstants.POWDER_GRIP, GameConstants.EDGE_GRIP, surface_piste)
+			var grip := grip_base * (1.0 - 0.3 * absf(steer_input) * speed_ratio)
 			_travel_yaw = lerp_angle(_travel_yaw, rotation.y, 1.0 - exp(-grip * delta))
 			var travel := Vector3(sin(_travel_yaw), 0.0, cos(_travel_yaw))
 			var gravity_vec := Vector3(0.0, -GameConstants.GRAVITY, 0.0)
@@ -187,13 +207,18 @@ func _physics_process(delta: float) -> void:
 			# Tucking on a straight line lowers aerodynamic drag.
 			var tuck := 1.0 - 0.14 * clampf(1.0 - absf(steer_input), 0.0, 1.0) * speed_ratio
 			var drag := GameConstants.DRAG_COEFFICIENT * current_speed * current_speed * tuck
-			var snow_friction := GameConstants.SNOW_FRICTION * clampf(n.y, 0.0, 1.0)
-			current_speed = clampf(current_speed + (along - drag - snow_friction) * delta, 0.0, max_speed)
+			var snow_friction := lerpf(GameConstants.POWDER_FRICTION, GameConstants.SNOW_FRICTION, surface_piste) * clampf(n.y, 0.0, 1.0)
+			# Sinking through untracked powder adds a steady drag, and pressing
+			# the edges through a carved turn costs a little speed.
+			var powder_drag := GameConstants.POWDER_DRAG * powder
+			var carve_drag := GameConstants.CARVE_DRAG * absf(steer_input) * speed_ratio
+			current_speed = clampf(current_speed + (along - drag - snow_friction - powder_drag - carve_drag) * delta, 0.0, max_speed)
 			# Skidding: the gap between where skis point and where we travel
 			# scrubs speed, so clean carved turns carry more momentum.
 			var slip := angle_difference(_travel_yaw, rotation.y)
 			if absf(slip) > 0.001:
-				current_speed = maxf(0.0, current_speed - absf(sin(slip)) * current_speed * GameConstants.SKID_SCRUB * delta)
+				var scrub := lerpf(GameConstants.POWDER_SKID_SCRUB, GameConstants.SKID_SCRUB, surface_piste)
+				current_speed = maxf(0.0, current_speed - absf(sin(slip)) * current_speed * scrub * delta)
 		else:
 			current_speed = move_toward(current_speed, 0.0, 16.0 * delta)
 	else:
@@ -215,7 +240,11 @@ func _physics_process(delta: float) -> void:
 	if _was_on_ramp and not now_grounded and race_active and not jumped:
 		var n := _last_floor_normal
 		var rise := clampf(-(n.x * travel_dir.x + n.z * travel_dir.z) / maxf(n.y, 0.1), 0.0, 0.6)
-		velocity.y = maxf(velocity.y, current_speed * rise * 1.06)
+		# Ballistic take-off: split the speed along the ramp direction into
+		# horizontal and vertical parts instead of inventing extra energy.
+		var ramp_angle := atan(rise)
+		velocity.y = maxf(velocity.y, current_speed * sin(ramp_angle) + GameConstants.RAMP_POP)
+		current_speed *= cos(ramp_angle)
 	if now_grounded:
 		if not was_grounded and race_active and fall_speed > 1.0:
 			_on_land(fall_speed)
@@ -244,8 +273,12 @@ func _physics_process(delta: float) -> void:
 func _on_land(impact_speed: float) -> void:
 	var excess := maxf(0.0, impact_speed - 2.5)
 	var loss := clampf(excess * GameConstants.LANDING_SPEED_LOSS, 0.0, 0.25)
+	# Landing with the skis across the direction of travel scrubs extra speed.
+	var slip := absf(angle_difference(_travel_yaw, rotation.y))
+	var misalign := smoothstep(0.22, 1.05, slip)
+	loss = clampf(loss + misalign * GameConstants.LANDING_ALIGN_LOSS, 0.0, 0.45)
 	current_speed *= 1.0 - loss
-	_spray_burst_timer = clampf(0.12 + impact_speed * 0.02, 0.12, 0.4)
+	_spray_burst_timer = clampf(0.12 + impact_speed * 0.02 + misalign * 0.22, 0.12, 0.55)
 	if visual != null:
 		visual.land(clampf(impact_speed / 14.0, 0.15, 1.0))
 	landed.emit(impact_speed)
@@ -277,17 +310,45 @@ func _check_ramp() -> bool:
 
 func _update_effects(delta: float) -> void:
 	_spray_burst_timer = maxf(_spray_burst_timer - delta, 0.0)
-	var fast_enough := (grounded and current_speed > 6.0 and race_active) or _spray_burst_timer > 0.0
-	_spray.emitting = fast_enough
+	var speed_ratio := clampf(current_speed / max_speed, 0.0, 1.0)
+	var slip_now := absf(angle_difference(_travel_yaw, rotation.y))
+	var carve := clampf(slip_now * 1.8 + absf(steer_input) * 0.5 * speed_ratio, 0.0, 1.0)
+	var powder := 1.0 - surface_piste
+	var burst := clampf(_spray_burst_timer / 0.35, 0.0, 1.0)
+	var moving_fast := grounded and race_active and current_speed > 5.0
+	var carve_strength := maxf(speed_ratio * (carve * 0.9 + powder * 0.8), burst)
+	var want_spray := carve_strength > 0.18 and (moving_fast or burst > 0.0)
+	if _mist.emitting != moving_fast:
+		_mist.emitting = moving_fast
+	if _spray.emitting != want_spray:
+		_spray.emitting = want_spray
+	if moving_fast:
+		_mist.initial_velocity_min = lerpf(1.1, 2.0, speed_ratio)
+		_mist.initial_velocity_max = lerpf(2.6, 4.4, speed_ratio)
+	if want_spray:
+		# Spray flies opposite the turn (outside of the carve); powder throws
+		# a higher rooster tail straight behind.
+		_spray.direction = Vector3(
+			steer_input * 0.85,
+			0.75 + 0.25 * powder + 0.35 * burst,
+			-0.75 - 0.25 * powder).normalized()
+		var boost := 1.0 + 0.4 * burst
+		_spray.initial_velocity_min = lerpf(2.0, 4.0, speed_ratio) * boost
+		_spray.initial_velocity_max = lerpf(4.6, 7.5, speed_ratio) * boost
+	var pos := global_position
 	if grounded and current_speed > 6.0 and race_active:
-		var pos := global_position
+		if _has_trail_last and _trail_last.distance_to(pos) > 5.0:
+			_trail.break_segment()
+			_has_trail_last = false
 		if not _has_trail_last or _trail_last.distance_to(pos) >= SkiTrail.SAMPLE_DISTANCE:
 			_has_trail_last = true
 			_trail_last = pos
 			var right := global_basis.x.normalized()
+			# Lay the track across the slope surface rather than flat in the air.
+			right = (right - _last_floor_normal * right.dot(_last_floor_normal)).normalized()
 			var ski_offset := 0.17
-			var half_w := 0.055
-			var foot_y := pos.y - 0.80
+			var half_w := 0.048
+			var foot_y := pos.y - 0.78
 			var left_center := Vector3(pos.x - right.x * ski_offset, foot_y, pos.z - right.z * ski_offset)
 			var right_center := Vector3(pos.x + right.x * ski_offset, foot_y, pos.z + right.z * ski_offset)
 			_trail.add_sample(

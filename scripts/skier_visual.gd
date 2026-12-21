@@ -455,8 +455,12 @@ func animate(delta: float, steer: float, speed_ratio: float, grounded: bool) -> 
 	_anim_time += delta * (1.0 + speed_ratio * 5.0)
 	_land_impulse = lerpf(_land_impulse, 0.0, clampf(7.0 * delta, 0.0, 1.0))
 	if _skis_root != null:
-		var target_yaw := steer * 0.20 if grounded else steer * 0.08
+		# Skis lead the turn (into the carve) and bank onto their edges, while
+		# the upper body stays squarer to the fall line.
+		var target_yaw := -steer * 0.20 if grounded else -steer * 0.08
+		var target_bank := steer * 0.18 if grounded else steer * 0.05
 		_skis_root.rotation.y = lerpf(_skis_root.rotation.y, target_yaw, clampf(10.0 * delta, 0.0, 1.0))
+		_skis_root.rotation.z = lerpf(_skis_root.rotation.z, target_bank, clampf(9.0 * delta, 0.0, 1.0))
 	for i in range(_poles.size()):
 		var sway := sin(_anim_time * 2.2 + float(i) * 0.7) * 0.035
 		if not grounded:
@@ -469,3 +473,5 @@ func animate(delta: float, steer: float, speed_ratio: float, grounded: bool) -> 
 		_torso_group.rotation.x = lerpf(_torso_group.rotation.x, target_tuck, clampf(6.0 * delta, 0.0, 1.0))
 		var bob := sin(_anim_time * 1.7) * 0.008 * speed_ratio if grounded else 0.0
 		_torso_group.position.y = lerpf(_torso_group.position.y, -0.02 + bob - 0.12 * _land_impulse, clampf(8.0 * delta, 0.0, 1.0))
+		var target_twist := steer * 0.09 if grounded else steer * 0.03
+		_torso_group.rotation.y = lerpf(_torso_group.rotation.y, target_twist, clampf(7.0 * delta, 0.0, 1.0))
