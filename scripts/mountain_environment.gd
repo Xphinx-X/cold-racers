@@ -8,13 +8,17 @@ class_name MountainEnvironment
 const SNOW_SHADER := preload("res://shaders/snow.gdshader")
 const SKY_SHADER := preload("res://shaders/sky.gdshader")
 const FLAG_SHADER := preload("res://shaders/flag.gdshader")
+const ROCK_SHADER := preload("res://shaders/rock.gdshader")
+const PINE_SHADER := preload("res://shaders/pine.gdshader")
+const MOUNTAIN_SHADER := preload("res://shaders/mountain.gdshader")
 const CELL_X := 3.5
 const CELL_Z := 4.0
 
 var slope: Node3D
 var sun: DirectionalLight3D
 var _snow_mat: ShaderMaterial
-var _prop_mat: StandardMaterial3D
+var _pine_mat: ShaderMaterial
+var _rock_mat: ShaderMaterial
 
 func _ready() -> void:
 	slope = Node3D.new()
@@ -38,9 +42,10 @@ func _build_sky_and_sun() -> void:
 	var sky_mat := ShaderMaterial.new()
 	sky_mat.shader = SKY_SHADER
 	sky_mat.set_shader_parameter("zenith_color", Color(0.07, 0.22, 0.52))
-	sky_mat.set_shader_parameter("horizon_color", Color(0.72, 0.84, 0.95))
-	sky_mat.set_shader_parameter("ground_color", Color(0.52, 0.63, 0.80))
-	sky_mat.set_shader_parameter("sun_color", Color(1.0, 0.93, 0.80))
+	sky_mat.set_shader_parameter("horizon_color", Color(0.76, 0.86, 0.96))
+	sky_mat.set_shader_parameter("ground_color", Color(0.55, 0.65, 0.80))
+	sky_mat.set_shader_parameter("sun_color", Color(1.0, 0.90, 0.76))
+	sky_mat.set_shader_parameter("cloud_amount", 0.68)
 
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
@@ -50,25 +55,25 @@ func _build_sky_and_sun() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.85
+	env.ambient_light_energy = 0.90
 	env.ambient_light_sky_contribution = 1.0
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_white = 6.0
+	env.tonemap_white = 5.5
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.70, 0.82, 0.95)
+	env.fog_light_color = Color(0.72, 0.83, 0.96)
 	env.fog_light_energy = 1.0
-	env.fog_sun_scatter = 0.3
-	env.fog_density = 0.0010
-	env.fog_aerial_perspective = 0.45
+	env.fog_sun_scatter = 0.35
+	env.fog_density = 0.0009
+	env.fog_aerial_perspective = 0.55
 	env.fog_sky_affect = 0.35
 	env.glow_enabled = true
-	env.glow_intensity = 0.3
-	env.glow_bloom = 0.04
-	env.glow_hdr_threshold = 1.1
+	env.glow_intensity = 0.34
+	env.glow_bloom = 0.05
+	env.glow_hdr_threshold = 1.08
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.06
-	env.adjustment_saturation = 1.08
+	env.adjustment_contrast = 1.07
+	env.adjustment_saturation = 1.06
 
 	var we := WorldEnvironment.new()
 	we.name = "WorldEnvironment"
@@ -77,9 +82,10 @@ func _build_sky_and_sun() -> void:
 
 	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.rotation_degrees = Vector3(-50.0, 160.0, 0.0)
-	sun.light_color = Color(1.0, 0.96, 0.88)
-	sun.light_energy = 1.45
+	# Lower late-afternoon sun rakes across the slope for long, soft shadows.
+	sun.rotation_degrees = Vector3(-32.0, 158.0, 0.0)
+	sun.light_color = Color(1.0, 0.94, 0.85)
+	sun.light_energy = 1.5
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 100.0
@@ -90,9 +96,9 @@ func _build_sky_and_sun() -> void:
 
 	var fill := DirectionalLight3D.new()
 	fill.name = "SkyFill"
-	fill.rotation_degrees = Vector3(48.0, -22.0, 0.0)
-	fill.light_color = Color(0.62, 0.76, 1.0)
-	fill.light_energy = 0.28
+	fill.rotation_degrees = Vector3(46.0, -20.0, 0.0)
+	fill.light_color = Color(0.60, 0.74, 1.0)
+	fill.light_energy = 0.32
 	fill.shadow_enabled = false
 	add_child(fill)
 
@@ -111,6 +117,7 @@ func _build_terrain() -> void:
 		for ix in range(nx + 1):
 			var x := -TrackMath.TERRAIN_X_HALF + ix * CELL_X
 			var z := TrackMath.TERRAIN_Z_MIN + iz * CELL_Z
+			st.set_color(_snow_surface_data(x, z))
 			st.add_vertex(Vector3(x, TrackMath.terrain_height(x, z), z))
 	for iz in range(nz):
 		for ix in range(nx):
@@ -141,12 +148,17 @@ func _build_terrain() -> void:
 	cs.shape = mesh.create_trimesh_shape()
 	body.add_child(cs)
 
+## Packs piste mask and a 16-bit lateral coordinate into vertex colour data
+## for the snow shader (R = piste, G + B/255 = lateral).
+func _snow_surface_data(x: float, z: float) -> Color:
+	var lat := TrackMath.piste_lateral(x, z)
+	var scaled := lat * 255.0
+	return Color(TrackMath.piste_mask(x, z), floor(scaled) / 255.0, scaled - floor(scaled), 1.0)
+
 func _build_distant_mountains() -> void:
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mat := ShaderMaterial.new()
+	mat.shader = MOUNTAIN_SHADER
+	mat.set_shader_parameter("sun_dir", sun.transform.basis.z.normalized())
 	var mi := MeshInstance3D.new()
 	mi.name = "DistantMountains"
 	mi.mesh = MeshFactory.make_mountain_range()
@@ -156,14 +168,17 @@ func _build_distant_mountains() -> void:
 
 # ---------------------------------------------------------------------- props
 
-func _prop_material() -> StandardMaterial3D:
-	if _prop_mat == null:
-		_prop_mat = StandardMaterial3D.new()
-		_prop_mat.vertex_color_use_as_albedo = true
-		_prop_mat.vertex_color_is_srgb = true
-		_prop_mat.roughness = 0.92
-		_prop_mat.metallic = 0.0
-	return _prop_mat
+func _pine_material() -> ShaderMaterial:
+	if _pine_mat == null:
+		_pine_mat = ShaderMaterial.new()
+		_pine_mat.shader = PINE_SHADER
+	return _pine_mat
+
+func _rock_material() -> ShaderMaterial:
+	if _rock_mat == null:
+		_rock_mat = ShaderMaterial.new()
+		_rock_mat.shader = ROCK_SHADER
+	return _rock_mat
 
 func _build_trees() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -211,7 +226,7 @@ func _build_trees() -> void:
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "PineForest"
 	mmi.multimesh = mm
-	mmi.material_override = _prop_material()
+	mmi.material_override = _pine_material()
 	slope.add_child(mmi)
 
 	var tree_body := StaticBody3D.new()
@@ -229,7 +244,7 @@ func _build_trees() -> void:
 func _build_boulders() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261
-	var mat := _prop_material()
+	var mat := _rock_material()
 	for variant in range(3):
 		var mesh := MeshFactory.make_rock_mesh(rng.randf_range(0.0, 30.0), 1.2)
 		var transforms: Array[Transform3D] = []
@@ -267,10 +282,7 @@ func _build_rocks() -> void:
 	]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 777
-	var rock_mat := StandardMaterial3D.new()
-	rock_mat.vertex_color_use_as_albedo = true
-	rock_mat.vertex_color_is_srgb = true
-	rock_mat.roughness = 0.95
+	var rock_mat := _rock_material()
 	for i in range(layout.size()):
 		var item: Array = layout[i]
 		var z: float = item[0]
@@ -306,10 +318,6 @@ func _build_ramps() -> void:
 		[142.0, 0.30, 6.0, 10.0, 3.8],
 		[232.0, -0.10, 6.5, 10.0, 4.0],
 	]
-	var ramp_mat := StandardMaterial3D.new()
-	ramp_mat.vertex_color_use_as_albedo = true
-	ramp_mat.vertex_color_is_srgb = true
-	ramp_mat.roughness = 0.72
 	for i in range(layout.size()):
 		var item: Array = layout[i]
 		var z: float = item[0]
@@ -329,7 +337,7 @@ func _build_ramps() -> void:
 		var mi := MeshInstance3D.new()
 		mi.name = "Mesh"
 		mi.mesh = mesh
-		mi.material_override = ramp_mat
+		mi.material_override = _snow_mat
 		root.add_child(mi)
 
 		var body := StaticBody3D.new()
@@ -459,21 +467,21 @@ func _build_markers() -> void:
 func _build_snowfall() -> void:
 	var p := CPUParticles3D.new()
 	p.name = "Snowfall"
-	p.amount = 200
-	p.lifetime = 4.0
+	p.amount = 300
+	p.lifetime = 3.6
 	p.preprocess = 2.0
 	p.local_coords = false
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	p.emission_box_extents = Vector3(26.0, 8.0, 26.0)
-	p.direction = Vector3(0.18, -1.0, 0.05)
-	p.spread = 18.0
-	p.initial_velocity_min = 1.1
-	p.initial_velocity_max = 2.4
-	p.gravity = Vector3(0.7, -0.5, 0.2)
-	p.scale_amount_min = 0.5
-	p.scale_amount_max = 1.3
+	p.emission_box_extents = Vector3(24.0, 7.0, 24.0)
+	p.direction = Vector3(0.22, -1.0, 0.06)
+	p.spread = 20.0
+	p.initial_velocity_min = 1.2
+	p.initial_velocity_max = 2.6
+	p.gravity = Vector3(0.8, -0.5, 0.2)
+	p.scale_amount_min = 0.55
+	p.scale_amount_max = 1.5
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.07, 0.07)
+	quad.size = Vector2(0.075, 0.075)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED

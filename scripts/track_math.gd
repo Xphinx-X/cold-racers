@@ -42,10 +42,24 @@ static func terrain_height(x: float, z: float) -> float:
 		h += 14.0 * (1.0 - exp(-outside / 18.0)) + 0.35 * outside
 		h += 3.0 * noise(x, z) * smoothstep(0.0, 20.0, outside)
 		h += 0.15 * noise(x * 3.1, z * 3.1) * smoothstep(0.0, 8.0, outside)
+		# Wind-blown powder drifts just off the groomed piste.
+		h += 0.45 * noise(x * 0.9 + 3.1, z * 0.9) * smoothstep(0.0, 10.0, outside)
 	else:
 		h += 0.004 * (dx * dx - hw * hw)
 	h += 0.30 * noise(x * 1.6, z * 1.6)
 	return h
+
+## Piste mask (1 = groomed corridor, 0 = powder) for the snow shader.
+static func piste_mask(x: float, z: float) -> float:
+	var dx := absf(x - center_x(z))
+	var hw := half_width(z)
+	return 1.0 - smoothstep(hw * 0.94, hw * 1.10, dx)
+
+## Normalised lateral position across the piste (0 = left edge, 1 = right).
+static func piste_lateral(x: float, z: float) -> float:
+	var dx := x - center_x(z)
+	var hw := half_width(z)
+	return clampf(dx / hw * 0.5 + 0.5, 0.0, 1.0)
 
 static func spawn_position() -> Vector3:
 	var x := center_x(SPAWN_Z)

@@ -4,10 +4,15 @@ class_name SkiController
 
 ## Downhill skiing controller for Cold Racers.
 ##
-## - Gravity pulls the skier down the slope; drag sets the terminal speed.
-## - Steering carves left/right and scrubs a little speed.
-## - Jump button, air control, ramp launches, obstacle collisions.
+## - Gravity pulls the skier down the slope; drag and snow friction limit speed.
+## - Skis point along the heading, while edge grip pulls travel toward the
+##   heading. Hard turns skid and scrub speed; clean carved turns keep momentum.
+## - Air time is ballistic; air steering only rotates the skis.
+## - Jump button, ramp launches, obstacle collisions and landing impacts.
 ## - Snow spray, ski trails and slope-aligned skier visual.
+
+signal landed(impact_speed: float)
+signal crashed(intensity: float)
 
 @export var max_speed: float = GameConstants.MAX_SPEED
 @export var steering_speed: float = GameConstants.STEERING_SPEED
@@ -25,6 +30,10 @@ var _was_on_ramp := false
 var _last_floor_normal := Vector3.UP
 var _trail_last := Vector3.ZERO
 var _has_trail_last := false
+var _travel_yaw := 0.0
+var _travel_ready := false
+var _spray_burst_timer := 0.0
+var _crash_cooldown := 0.0
 
 func _ready() -> void:
 	floor_max_angle = deg_to_rad(50.0)
@@ -107,15 +116,51 @@ func end_race() -> void:
 	race_active = false
 
 func recover_to_track() -> void:
-	var z := global_position.z
-	var x := TrackMath.center_x(z)
-	global_position = Vector3(x, TrackMath.terrain_height(x, z) + 0.4, z)
-	rotation.y = TrackMath.track_yaw(z)
+	# Find the nearest clear spot on the piste so recovery never drops the
+	# skier straight into a rock or the side of a ramp.
+	var space := get_world_3d().direct_space_state
+	var z0 := global_position.z
+	for dz in [0.0, 3.0, 6.0, 10.0, 14.0]:
+		var z: float = z0 + dz
+		var cx := TrackMath.center_x(z)
+		var hw := TrackMath.half_width(z)
+		for factor in [0.0, 0.22, -0.22, 0.38, -0.38, 0.52, -0.52]:
+			var x: float = cx + factor * hw
+			var y := TrackMath.terrain_height(x, z)
+			if _is_recovery_clear(space, Vector3(x, y + 1.1, z)):
+				_place_recovered(x, y, z)
+				return
+	var fallback_z := z0
+	var fallback_x := TrackMath.center_x(fallback_z)
+	_place_recovered(fallback_x, TrackMath.terrain_height(fallback_x, fallback_z), fallback_z)
+
+func _is_recovery_clear(space: PhysicsDirectSpaceState3D, pos: Vector3) -> bool:
+	if space == null:
+		return true
+	var sphere := SphereShape3D.new()
+	sphere.radius = 0.65
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = sphere
+	query.transform = Transform3D(Basis(), pos)
+	query.exclude = [get_rid()]
+	return space.intersect_shape(query, 4).is_empty()
+
+func _place_recovered(x: float, y: float, z: float) -> void:
+	global_position = Vector3(x, y + 0.4, z)
+	var yaw := TrackMath.track_yaw(z)
+	rotation.y = yaw
+	_travel_yaw = yaw
+	_travel_ready = true
 	velocity = Vector3.ZERO
 	current_speed = 6.0
 
 func _physics_process(delta: float) -> void:
+	var was_grounded := grounded
 	grounded = is_on_floor()
+	if not _travel_ready:
+		_travel_yaw = rotation.y
+		_travel_ready = true
+	_crash_cooldown = maxf(_crash_cooldown - delta, 0.0)
 	var on_ramp := _check_ramp() if grounded else false
 	steer_input = 0.0
 	if race_active:
@@ -127,63 +172,96 @@ func _physics_process(delta: float) -> void:
 		grounded = false
 		jumped = true
 
-	var forward := global_transform.basis.z.normalized()
+	var speed_ratio := clampf(current_speed / max_speed, 0.0, 1.0)
 	if grounded:
 		if race_active:
 			var n := get_floor_normal()
 			_last_floor_normal = n
+			# Edge grip pulls the direction of travel toward the ski heading.
+			var grip := GameConstants.EDGE_GRIP * (1.0 - 0.3 * absf(steer_input) * speed_ratio)
+			_travel_yaw = lerp_angle(_travel_yaw, rotation.y, 1.0 - exp(-grip * delta))
+			var travel := Vector3(sin(_travel_yaw), 0.0, cos(_travel_yaw))
 			var gravity_vec := Vector3(0.0, -GameConstants.GRAVITY, 0.0)
 			var downhill := gravity_vec - n * gravity_vec.dot(n)
-			var along := downhill.dot(forward) * GameConstants.SLOPE_GRIP
-			var drag := GameConstants.DRAG_COEFFICIENT * current_speed * current_speed
-			current_speed = clampf(current_speed + (along - drag) * delta, 0.0, max_speed)
-			if absf(steer_input) > 0.0:
-				current_speed = maxf(0.0, current_speed - absf(steer_input) * current_speed * GameConstants.STEER_SCRUB * delta)
+			var along := downhill.dot(travel) * GameConstants.SLOPE_GRIP
+			# Tucking on a straight line lowers aerodynamic drag.
+			var tuck := 1.0 - 0.14 * clampf(1.0 - absf(steer_input), 0.0, 1.0) * speed_ratio
+			var drag := GameConstants.DRAG_COEFFICIENT * current_speed * current_speed * tuck
+			var snow_friction := GameConstants.SNOW_FRICTION * clampf(n.y, 0.0, 1.0)
+			current_speed = clampf(current_speed + (along - drag - snow_friction) * delta, 0.0, max_speed)
+			# Skidding: the gap between where skis point and where we travel
+			# scrubs speed, so clean carved turns carry more momentum.
+			var slip := angle_difference(_travel_yaw, rotation.y)
+			if absf(slip) > 0.001:
+				current_speed = maxf(0.0, current_speed - absf(sin(slip)) * current_speed * GameConstants.SKID_SCRUB * delta)
 		else:
 			current_speed = move_toward(current_speed, 0.0, 16.0 * delta)
 	else:
-		current_speed = maxf(current_speed, 0.0)
+		current_speed = maxf(current_speed - GameConstants.DRAG_COEFFICIENT * GameConstants.AIR_DRAG_FACTOR * current_speed * current_speed * delta, 0.0)
 
-	var target := forward * current_speed
+	var travel_dir := Vector3(sin(_travel_yaw), 0.0, cos(_travel_yaw))
+	velocity.x = travel_dir.x * current_speed
+	velocity.z = travel_dir.z * current_speed
 	if grounded:
-		velocity.x = target.x
-		velocity.z = target.z
 		velocity.y = -2.0
-	else:
-		velocity.x = lerpf(velocity.x, target.x, 2.0 * delta)
-		velocity.z = lerpf(velocity.z, target.z, 2.0 * delta)
-		if not jumped:
-			velocity.y -= GameConstants.GRAVITY * delta
+	elif not jumped:
+		velocity.y -= GameConstants.GRAVITY * delta
 
+	var fall_speed := maxf(0.0, -velocity.y)
+	var pre_velocity := velocity
 	move_and_slide()
 
 	var now_grounded := is_on_floor()
 	if _was_on_ramp and not now_grounded and race_active and not jumped:
 		var n := _last_floor_normal
-		var f := global_basis.z
-		var rise := clampf(-(n.x * f.x + n.z * f.z) / maxf(n.y, 0.1), 0.0, 0.6)
-		velocity.y = maxf(velocity.y, current_speed * rise + 2.2)
+		var rise := clampf(-(n.x * travel_dir.x + n.z * travel_dir.z) / maxf(n.y, 0.1), 0.0, 0.6)
+		velocity.y = maxf(velocity.y, current_speed * rise * 1.06)
 	if now_grounded:
-		for i in range(get_slide_collision_count()):
-			var col := get_slide_collision(i)
-			if absf(col.get_normal().y) < 0.55:
-				current_speed *= 0.9
-				break
+		if not was_grounded and race_active and fall_speed > 1.0:
+			_on_land(fall_speed)
+		if race_active:
+			for i in range(get_slide_collision_count()):
+				var col := get_slide_collision(i)
+				var cn := col.get_normal()
+				if absf(cn.y) < 0.55:
+					var nrm_h := Vector3(cn.x, 0.0, cn.z).normalized()
+					# Only a real impact into the surface costs speed; merely
+					# leaning on an obstacle should not drain momentum every tick.
+					var hit_speed := maxf(0.0, -(pre_velocity.x * nrm_h.x + pre_velocity.z * nrm_h.z))
+					if hit_speed > 0.8 and _crash_cooldown <= 0.0:
+						_crash_cooldown = 0.25
+						var into := clampf(hit_speed / maxf(current_speed, 0.1), 0.0, 1.0)
+						var loss := lerpf(GameConstants.WALL_SPEED_LOSS_MIN, GameConstants.WALL_SPEED_LOSS_MAX, into)
+						current_speed *= 1.0 - loss
+						crashed.emit(clampf(0.3 + 0.7 * into, 0.0, 1.0))
+					break
 	_was_on_ramp = on_ramp and now_grounded
 	grounded = now_grounded
 
-	_update_effects()
+	_update_effects(delta)
 	_update_visual(delta)
+
+func _on_land(impact_speed: float) -> void:
+	var excess := maxf(0.0, impact_speed - 2.5)
+	var loss := clampf(excess * GameConstants.LANDING_SPEED_LOSS, 0.0, 0.25)
+	current_speed *= 1.0 - loss
+	_spray_burst_timer = clampf(0.12 + impact_speed * 0.02, 0.12, 0.4)
+	if visual != null:
+		visual.land(clampf(impact_speed / 14.0, 0.15, 1.0))
+	landed.emit(impact_speed)
 
 func _steer(delta: float) -> void:
 	var input_right := Input.get_axis("ui_left", "ui_right")
 	steer_input = input_right
 	if input_right == 0.0:
 		return
-	var factor := 1.0 if grounded else GameConstants.AIR_CONTROL_FACTOR
-	var speed_ratio := clampf(current_speed / max_speed, 0.0, 1.0)
-	var rate := lerpf(1.15, 0.85, speed_ratio)
-	rotate_y(-input_right * steering_speed * rate * factor * delta)
+	if grounded:
+		# Carved turns open up with speed; at walking pace skis can pivot.
+		var speed_ratio := clampf(current_speed / max_speed, 0.0, 1.0)
+		var rate := lerpf(1.22, 0.64, speed_ratio)
+		rotate_y(-input_right * steering_speed * rate * delta)
+	else:
+		rotate_y(-input_right * steering_speed * GameConstants.AIR_CONTROL_FACTOR * 0.65 * delta)
 
 func _check_ramp() -> bool:
 	var space := get_world_3d().direct_space_state
@@ -197,10 +275,11 @@ func _check_ramp() -> bool:
 	var collider: Object = hit.get("collider")
 	return collider != null and collider.is_in_group("jump_ramp")
 
-func _update_effects() -> void:
-	var fast_enough := grounded and current_speed > 6.0 and race_active
+func _update_effects(delta: float) -> void:
+	_spray_burst_timer = maxf(_spray_burst_timer - delta, 0.0)
+	var fast_enough := (grounded and current_speed > 6.0 and race_active) or _spray_burst_timer > 0.0
 	_spray.emitting = fast_enough
-	if fast_enough:
+	if grounded and current_speed > 6.0 and race_active:
 		var pos := global_position
 		if not _has_trail_last or _trail_last.distance_to(pos) >= SkiTrail.SAMPLE_DISTANCE:
 			_has_trail_last = true
@@ -222,20 +301,22 @@ func _update_effects() -> void:
 func _update_visual(delta: float) -> void:
 	if visual == null:
 		return
-	var target_lean := 0.42 * steer_input if race_active else 0.0
+	var speed_ratio := clampf(current_speed / max_speed, 0.0, 1.0)
+	var target_lean := (0.36 + 0.14 * speed_ratio) * steer_input if race_active else 0.0
 	if not grounded:
 		target_lean *= 0.55
-	visual.body.rotation.z = lerpf(visual.body.rotation.z, target_lean, clampf(10.0 * delta, 0.0, 1.0))
 
 	var target_pitch := 0.0
+	var slope_roll := 0.0
 	if grounded:
 		var n_local := (global_transform.basis.inverse() * _last_floor_normal).normalized()
 		target_pitch = atan2(n_local.z, n_local.y)
+		slope_roll = -atan2(n_local.x, n_local.y) * 0.7
 	else:
 		target_pitch = clampf(-velocity.y * 0.02, -0.22, 0.32)
+	visual.body.rotation.z = lerpf(visual.body.rotation.z, target_lean + slope_roll, clampf(10.0 * delta, 0.0, 1.0))
 	visual.body.rotation.x = lerpf(visual.body.rotation.x, target_pitch, clampf(8.0 * delta, 0.0, 1.0))
 
-	var speed_ratio := clampf(current_speed / max_speed, 0.0, 1.0)
 	var crouch := 0.02
 	if grounded:
 		crouch = 0.02 + 0.05 * speed_ratio + 0.02 * absf(steer_input)

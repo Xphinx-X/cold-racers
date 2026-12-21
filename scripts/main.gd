@@ -17,6 +17,7 @@ var state: RaceState = RaceState.RACING
 var race_time: float = 0.0
 var _restart_cooldown: float = 0.0
 var _stuck_time: float = 0.0
+var _stuck_anchor := Vector3.ZERO
 var _snowfall: Node3D
 
 func _ready() -> void:
@@ -37,9 +38,20 @@ func _setup_player() -> void:
 	add_child(player)
 	player.global_position = start_marker.global_position + Vector3(0.0, 1.0, 0.0)
 	player.rotation.y = TrackMath.track_yaw(start_marker.global_position.z)
+	player.landed.connect(_on_player_landed)
+	player.crashed.connect(_on_player_crashed)
 	if camera_rig != null:
 		camera_rig.follow_target = player
 	_snowfall = mountain.get_node_or_null("Snowfall") as Node3D
+	_stuck_anchor = player.global_position
+
+func _on_player_landed(impact_speed: float) -> void:
+	if camera_rig != null:
+		camera_rig.add_shake(clampf(impact_speed / 22.0, 0.04, 0.5))
+
+func _on_player_crashed(intensity: float) -> void:
+	if camera_rig != null:
+		camera_rig.add_shake(0.2 + 0.35 * intensity)
 
 func _physics_process(delta: float) -> void:
 	if player == null:
@@ -52,15 +64,18 @@ func _physics_process(delta: float) -> void:
 			race_time += delta
 			if hud != null:
 				hud.set_stats(race_time, player.current_speed)
-			# Nudge a stuck skier back onto the track centre line.
-			if player.current_speed < 1.0 and player.grounded:
-				_stuck_time += delta
-				if _stuck_time > 4.0:
-					player.recover_to_track()
-					_stuck_time = 0.0
-			else:
-				_stuck_time = 0.0
+			# Nudge a skier back onto the centre line if they stop making
+			# progress, e.g. wedged against a rock or ramp edge.
 			var p := player.global_position
+			if Vector2(p.x - _stuck_anchor.x, p.z - _stuck_anchor.z).length() > 2.5:
+				_stuck_anchor = p
+				_stuck_time = 0.0
+			else:
+				_stuck_time += delta
+				if _stuck_time > 3.5:
+					player.recover_to_track()
+					_stuck_anchor = player.global_position
+					_stuck_time = 0.0
 			if p.z >= TrackMath.FINISH_Z:
 				_finish_race(false)
 			elif p.z > TrackMath.TERRAIN_Z_MAX + 5.0 or p.y < TrackMath.base_height(TrackMath.FINISH_Z) - 90.0:

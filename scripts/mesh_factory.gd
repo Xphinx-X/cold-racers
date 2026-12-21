@@ -39,32 +39,71 @@ static func make_rock_mesh(seed_value: float, radius: float = 1.6) -> ArrayMesh:
 	return st.commit()
 
 static func _rock_color(d: Vector3, seed_value: float) -> Color:
-	var rock_dark := Color(0.16, 0.18, 0.23)
-	var rock_light := Color(0.33, 0.35, 0.40)
+	var rock_dark := Color(0.22, 0.23, 0.26)
+	var rock_light := Color(0.43, 0.42, 0.43)
 	var rock_t := 0.5 + 0.5 * sin(d.x * 7.0 + d.z * 5.0 + seed_value)
 	var base := rock_dark.lerp(rock_light, rock_t)
-	var snow_t := smoothstep(0.52, 0.84, d.y + 0.10 * sin(d.x * 6.0 + seed_value))
-	return base.lerp(Color(0.83, 0.89, 0.97), snow_t)
+	var warm := 0.5 + 0.5 * sin(d.y * 4.0 + seed_value * 1.3)
+	return base.lerp(Color(0.40, 0.35, 0.30), warm * 0.22)
 
 static func make_pine_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(0)
 
-	_add_cylinder(st, 0.0, 0.16, 1.7, 6, Color(0.20, 0.13, 0.08))
+	_add_cylinder(st, 0.0, 0.15, 1.8, 6, Color(0.20, 0.14, 0.09))
 
-	var green := Color(0.06, 0.19, 0.10)
-	var green_tip := Color(0.16, 0.34, 0.19)
-	var snow_tip := Color(0.84, 0.90, 0.97)
+	var dark := Color(0.040, 0.12, 0.065)
+	var mid := Color(0.065, 0.18, 0.095)
+	var tip := Color(0.11, 0.26, 0.13)
 
-	_add_cone(st, 1.10, 1.66, 2.10, 8, green, green_tip.lerp(snow_tip, 0.35))
-	_add_cone(st, 1.90, 1.45, 1.90, 8, green, green_tip.lerp(snow_tip, 0.50))
-	_add_cone(st, 2.75, 1.20, 1.80, 8, green, green_tip.lerp(snow_tip, 0.65))
-	_add_cone(st, 3.55, 0.95, 1.70, 8, green, green_tip.lerp(snow_tip, 0.80))
-	_add_cone(st, 4.30, 0.72, 1.60, 8, green, snow_tip)
+	# Overlapping branch tiers with jagged, drooping rims (base y, radius, height).
+	var tiers := [
+		[0.85, 1.22, 1.20],
+		[1.65, 1.10, 1.15],
+		[2.45, 0.96, 1.10],
+		[3.25, 0.82, 1.05],
+		[4.00, 0.66, 1.00],
+		[4.70, 0.50, 0.98],
+	]
+	for ti in range(tiers.size()):
+		var base_y: float = tiers[ti][0]
+		var radius: float = tiers[ti][1]
+		var height: float = tiers[ti][2]
+		_add_pine_tier(st, base_y, radius, height, 10, ti, dark, mid, tip)
 
 	st.generate_normals()
 	return st.commit()
+
+static func _add_pine_tier(st: SurfaceTool, base_y: float, radius: float, height: float, segments: int, tier_index: float, dark: Color, mid: Color, tip: Color) -> void:
+	var inner_r := radius * 0.13
+	var inner_y := base_y + height
+	var under_r := radius * 0.11
+	var under_y := base_y + height * 0.74
+	var inner: Array[Vector3] = []
+	var inner_under: Array[Vector3] = []
+	var outer: Array[Vector3] = []
+	for s in range(segments):
+		var a := TAU * float(s) / float(segments) + float(tier_index) * 0.37
+		inner.append(Vector3(cos(a) * inner_r, inner_y, sin(a) * inner_r))
+		inner_under.append(Vector3(cos(a) * under_r, under_y, sin(a) * under_r))
+		# Alternating branch lengths plus a little jitter give a natural ragged rim.
+		var len_t := 1.0 if s % 2 == 0 else 0.80
+		len_t += 0.07 * sin(float(s) * 2.7 + float(tier_index) * 1.9)
+		var r_out := radius * len_t
+		var y_out := base_y + 0.06 * sin(float(s) * 1.7 + float(tier_index) * 0.8)
+		outer.append(Vector3(cos(a) * r_out, y_out, sin(a) * r_out))
+
+	for s in range(segments):
+		var n := (s + 1) % segments
+		var rim_col := mid.lerp(tip, 0.55 + 0.35 * sin(float(s) * 1.3 + float(tier_index)))
+		var under_col := dark * 0.72
+		# Top surface (snow-catching side).
+		_add_tri(st, inner[s], outer[s], inner[n], dark, rim_col, dark)
+		_add_tri(st, inner[n], outer[s], outer[n], dark, rim_col, rim_col)
+		# Underside, slightly below the top shell.
+		_add_tri(st, inner_under[s], inner_under[n], outer[s], under_col, under_col, under_col)
+		_add_tri(st, inner_under[n], outer[n], outer[s], under_col, under_col, under_col)
 
 static func _add_cylinder(st: SurfaceTool, base_y: float, radius: float, height: float, segments: int, color: Color) -> void:
 	for i in range(segments):
@@ -77,15 +116,6 @@ static func _add_cylinder(st: SurfaceTool, base_y: float, radius: float, height:
 		_add_tri(st, p0, p1, q1, color, color, color)
 		_add_tri(st, p0, q1, q0, color, color, color)
 
-static func _add_cone(st: SurfaceTool, base_y: float, radius: float, height: float, segments: int, base_color: Color, tip_color: Color) -> void:
-	var apex := Vector3(0.0, base_y + height, 0.0)
-	for i in range(segments):
-		var a0 := TAU * float(i) / float(segments)
-		var a1 := TAU * float(i + 1) / float(segments)
-		var p0 := Vector3(cos(a0) * radius, base_y, sin(a0) * radius)
-		var p1 := Vector3(cos(a1) * radius, base_y, sin(a1) * radius)
-		_add_tri(st, p0, p1, apex, base_color, base_color, tip_color)
-
 static func _add_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, ca: Color, cb: Color, cc: Color) -> void:
 	st.set_color(ca)
 	st.add_vertex(a)
@@ -94,30 +124,36 @@ static func _add_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, ca: Co
 	st.set_color(cc)
 	st.add_vertex(c)
 
+## Packs snow-shader data (piste mask + 16-bit lateral coordinate) as colour.
+static func _snow_data(lat: float, piste: float = 1.0) -> Color:
+	var scaled := clampf(lat, 0.0, 1.0) * 255.0
+	return Color(piste, floor(scaled) / 255.0, scaled - floor(scaled), 1.0)
+
 static func make_ramp_mesh(width: float, length: float, height: float) -> ArrayMesh:
 	var hw := width * 0.5
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(0)
-	var c := Color(0.86, 0.91, 0.97)
-	var snow_side := Color(0.72, 0.80, 0.91)
+	st.set_smooth_group(-1)
+	var left_top := _snow_data(0.0)
+	var center_top := _snow_data(0.5)
+	var right_top := _snow_data(1.0)
 
 	# Top deck: low at z = 0, high at z = length.
 	var fl := Vector3(-hw, 0.0, 0.0)
 	var fr := Vector3(hw, 0.0, 0.0)
 	var tl := Vector3(-hw, height, length)
 	var tr := Vector3(hw, height, length)
-	_add_tri(st, fl, fr, tr, c, c, c)
-	_add_tri(st, fl, tr, tl, c, c, c)
+	_add_tri(st, fl, fr, tr, left_top, right_top, right_top)
+	_add_tri(st, fl, tr, tl, left_top, right_top, left_top)
 
 	# Sides.
 	var bl := Vector3(-hw, 0.0, length)
 	var br := Vector3(hw, 0.0, length)
-	_add_tri(st, fl, tl, bl, snow_side, snow_side, snow_side)
-	_add_tri(st, fr, br, tr, snow_side, snow_side, snow_side)
+	_add_tri(st, fl, tl, bl, left_top, left_top, left_top)
+	_add_tri(st, fr, br, tr, right_top, right_top, right_top)
 	# Back face.
-	_add_tri(st, bl, tl, tr, snow_side, snow_side, snow_side)
-	_add_tri(st, bl, tr, br, snow_side, snow_side, snow_side)
+	_add_tri(st, bl, tl, tr, center_top, center_top, right_top)
+	_add_tri(st, bl, tr, br, center_top, right_top, right_top)
 
 	st.generate_normals()
 	return st.commit()
@@ -154,7 +190,8 @@ static func _add_mountain(st: SurfaceTool, base_center: Vector3, base_radius: fl
 			ring.append(Vector3(base_center.x + cos(a) * rr, y, base_center.z + sin(a) * rr))
 		rings.append(ring)
 	var apex := Vector3(base_center.x, base_center.y + height, base_center.z)
-	var snow_line := base_center.y + height * 0.30
+	# Snow caps the upper half; rock faces stay exposed on the lower flanks.
+	var snow_line := base_center.y + height * 0.54
 
 	for l in range(levels - 1):
 		for s in range(segments):
@@ -171,12 +208,8 @@ static func _add_mountain(st: SurfaceTool, base_center: Vector3, base_radius: fl
 		_add_mountain_tri(st, p0, p1, apex, snow_line)
 
 static func _mountain_color(y: float, snow_line: float) -> Color:
-	var rock := Color(0.30, 0.35, 0.46)
-	var snow := Color(0.93, 0.96, 1.0)
-	return rock.lerp(snow, smoothstep(snow_line - 45.0, snow_line + 55.0, y))
+	var t := smoothstep(snow_line - 45.0, snow_line + 55.0, y)
+	return Color(t, t, t)
 
 static func _add_mountain_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, snow_line: float) -> void:
-	var n := (b - a).cross(c - a).normalized()
-	var sun_to := Vector3(-0.22, 0.77, -0.60).normalized()
-	var shade := 0.62 + 0.38 * clampf(n.dot(sun_to) * 0.5 + 0.5, 0.0, 1.0)
-	_add_tri(st, a, b, c, _mountain_color(a.y, snow_line) * shade, _mountain_color(b.y, snow_line) * shade, _mountain_color(c.y, snow_line) * shade)
+	_add_tri(st, a, b, c, _mountain_color(a.y, snow_line), _mountain_color(b.y, snow_line), _mountain_color(c.y, snow_line))

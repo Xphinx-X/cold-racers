@@ -14,6 +14,10 @@ class_name CameraController
 
 var _initialized := false
 var _camera: Camera3D
+var _shake := 0.0
+
+func add_shake(amount: float) -> void:
+	_shake = clampf(maxf(_shake, amount), 0.0, 1.0)
 
 func _ready() -> void:
 	_camera = get_node_or_null("Camera") as Camera3D
@@ -50,3 +54,10 @@ func _physics_process(delta: float) -> void:
 			speed = clampf(player.current_speed / player.max_speed, 0.0, 1.0)
 		var target_fov := lerpf(base_fov, max_fov, speed)
 		_camera.fov = lerpf(_camera.fov, target_fov, clampf(3.0 * delta, 0.0, 1.0))
+
+	if _shake > 0.001:
+		var t := Time.get_ticks_msec() * 0.001
+		rotate_object_local(Vector3.RIGHT, sin(t * 61.0) * 0.035 * _shake)
+		rotate_object_local(Vector3.UP, sin(t * 47.0 + 1.3) * 0.025 * _shake)
+		rotate_object_local(Vector3.FORWARD, sin(t * 53.0 + 2.1) * 0.03 * _shake)
+		_shake = lerpf(_shake, 0.0, 1.0 - exp(-6.0 * delta))
