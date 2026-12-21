@@ -40,6 +40,7 @@ var _spray_burst_timer := 0.0
 var _crash_cooldown := 0.0
 var _wall_contact_rid := RID()
 var _wall_free_time := 0.0
+var _visual_lean := 0.0
 
 func _ready() -> void:
 	floor_max_angle = deg_to_rad(50.0)
@@ -391,9 +392,10 @@ func _update_visual(delta: float) -> void:
 	if visual == null:
 		return
 	var speed_ratio := clampf(current_speed / max_speed, 0.0, 1.0)
-	var target_lean := (0.36 + 0.14 * speed_ratio) * steer_input if race_active else 0.0
+	var target_lean := (0.34 + 0.14 * speed_ratio) * steer_input if race_active else 0.0
 	if not grounded:
-		target_lean *= 0.55
+		target_lean *= 0.4
+	_visual_lean = lerpf(_visual_lean, target_lean, clampf(8.0 * delta, 0.0, 1.0))
 
 	var target_pitch := 0.0
 	var slope_roll := 0.0
@@ -403,11 +405,13 @@ func _update_visual(delta: float) -> void:
 		slope_roll = -atan2(n_local.x, n_local.y) * 0.7
 	else:
 		target_pitch = clampf(-velocity.y * 0.02, -0.22, 0.32)
-	visual.body.rotation.z = lerpf(visual.body.rotation.z, target_lean + slope_roll, clampf(10.0 * delta, 0.0, 1.0))
+	# Feet and skis stay planted; only terrain bank gently rolls the base.
+	# Turn lean is articulated by the skier rig through hips, torso and head.
+	visual.body.rotation.z = lerpf(visual.body.rotation.z, slope_roll * 0.45, clampf(8.0 * delta, 0.0, 1.0))
 	visual.body.rotation.x = lerpf(visual.body.rotation.x, target_pitch, clampf(8.0 * delta, 0.0, 1.0))
 
 	var crouch := 0.02
 	if grounded:
 		crouch = 0.02 + 0.05 * speed_ratio + 0.02 * absf(steer_input)
 	visual.body.position.y = lerpf(visual.body.position.y, -crouch, clampf(6.0 * delta, 0.0, 1.0))
-	visual.animate(delta, steer_input if race_active else 0.0, speed_ratio, grounded)
+	visual.animate(delta, steer_input if race_active else 0.0, speed_ratio, grounded, _visual_lean)

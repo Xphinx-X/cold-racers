@@ -1,9 +1,13 @@
 extends Node3D
 class_name SkierVisual
 
-## Procedural 3D skier model: lofted racing-suit torso, bent limbs, boots,
-## shaped skis with bindings, poles, helmet with goggles, face gaiter and a
-## race bib. Faces +Z.
+## Procedural 3D skier model: lofted racing-suit torso, articulated legs with
+## inside-knee drive, shaped boots, carved skis with bindings, tucked poles,
+## helmet with wraparound goggles, face gaiter and a race bib. Faces +Z.
+##
+## Feet stay planted on the snow: the skis bank onto their edges and lead the
+## turn, the torso leans and counter-twists from the hips, the head stays level
+## and looks into the turn. The root is never tipped over as a rigid body.
 
 var suit_color: Color = Color(0.82, 0.12, 0.10)
 var accent_color: Color = Color(0.96, 0.80, 0.18)
@@ -18,7 +22,9 @@ static var _fabric_albedo_cache: NoiseTexture2D
 
 var _skis_root: Node3D
 var _torso_group: Node3D
+var _head_group: Node3D
 var _poles: Array[Node3D] = []
+var _legs: Array[Dictionary] = []
 var _anim_time := 0.0
 var _land_impulse := 0.0
 
@@ -29,20 +35,22 @@ func _ready() -> void:
 	_build()
 
 func _build() -> void:
-	var pants := _cloth(Color(0.09, 0.11, 0.19), 0.82, 0.55, 0.22)
-	var jacket := _cloth(suit_color, 0.62, 0.5, 0.38)
-	var jacket_dark := _cloth(suit_color.darkened(0.2), 0.66, 0.5, 0.3)
-	var dark := _cloth(Color(0.05, 0.05, 0.07), 0.58, 0.45, 0.22)
-	var white_cloth := _cloth(Color(0.90, 0.93, 0.97), 0.5, 0.35, 0.3)
-	var helmet_white := _mat(Color(0.91, 0.94, 0.98), 0.22, 0.0, 0.35, 0.75)
-	var bib := _cloth(bib_color, 0.68, 0.35, 0.2)
-	var boot_dark := _mat(Color(0.06, 0.06, 0.08), 0.40, 0.0, 0.28, 0.4)
-	var ski_mat := _mat(Color(1.0, 1.0, 1.0), 0.24, 0.2, 0.3, 0.55)
+	var pants := _cloth(Color(0.08, 0.10, 0.17), 0.84, 0.5, 0.18)
+	var jacket := _cloth(suit_color, 0.58, 0.42, 0.34)
+	var jacket_dark := _cloth(suit_color.darkened(0.22), 0.62, 0.42, 0.28)
+	var dark := _cloth(Color(0.045, 0.045, 0.06), 0.58, 0.42, 0.2)
+	var white_cloth := _cloth(Color(0.90, 0.93, 0.97), 0.5, 0.3, 0.28)
+	var helmet_white := _mat(Color(0.91, 0.94, 0.98), 0.2, 0.0, 0.35, 0.8)
+	var helmet_stripe := _mat(Color(0.11, 0.12, 0.15), 0.3, 0.1, 0.3, 0.6)
+	var bib := _cloth(bib_color, 0.68, 0.3, 0.18)
+	var boot_shell := _mat(Color(0.13, 0.14, 0.17), 0.38, 0.0, 0.25, 0.45)
+	var boot_cuff := _mat(Color(0.79, 0.82, 0.87), 0.30, 0.0, 0.3, 0.6)
+	var ski_mat := _mat(Color(1.0, 1.0, 1.0), 0.22, 0.25, 0.3, 0.6)
 	ski_mat.vertex_color_use_as_albedo = true
-	var metal := _mat(Color(0.62, 0.66, 0.72), 0.25, 0.85, 0.35, 0.3)
-	var lens := _mat(Color(0.06, 0.15, 0.28), 0.05, 0.85, 0.5, 0.85)
+	var metal := _mat(Color(0.60, 0.64, 0.70), 0.25, 0.85, 0.35, 0.3)
+	var lens := _mat(Color(0.05, 0.13, 0.26), 0.05, 0.85, 0.5, 0.9)
 	var skin := _mat(Color(0.80, 0.60, 0.47), 0.78, 0.0, 0.15)
-	var accent := _cloth(accent_color, 0.55, 0.4, 0.3)
+	var accent := _cloth(accent_color, 0.55, 0.35, 0.28)
 
 	# ----- skis, bindings, boots
 	_skis_root = Node3D.new()
@@ -52,28 +60,37 @@ func _build() -> void:
 	for side in [-1.0, 1.0]:
 		var x: float = 0.17 * side
 		_part(_skis_root, "Ski", ski_mesh, ski_mat, Vector3(x, FEET_Y + 0.004, 0.04))
-		_part(_skis_root, "Binding", _box(0.12, 0.018, 0.44), boot_dark, Vector3(x, FEET_Y + 0.031, 0.02))
-		_part(_skis_root, "ToePiece", _box(0.095, 0.052, 0.13), boot_dark, Vector3(x, FEET_Y + 0.056, 0.205))
-		_part(_skis_root, "HeelPiece", _box(0.095, 0.062, 0.12), boot_dark, Vector3(x, FEET_Y + 0.061, -0.165))
-		_part(body, "Boot", _box(0.15, 0.16, 0.33), boot_dark, Vector3(x, FEET_Y + 0.14, 0.02))
-		_part(body, "BootCuff", _cylinder(0.082, 0.092, 0.19), pants, Vector3(x, FEET_Y + 0.27, 0.0))
-		_part(body, "Buckle", _box(0.155, 0.028, 0.03), metal, Vector3(x, FEET_Y + 0.17, 0.14))
-		_part(body, "BuckleTop", _box(0.20, 0.022, 0.03), metal, Vector3(x, FEET_Y + 0.30, 0.075))
+		_part(_skis_root, "Binding", _box(0.105, 0.016, 0.40), boot_shell, Vector3(x, FEET_Y + 0.028, 0.02))
+		_part(_skis_root, "ToePiece", _box(0.082, 0.042, 0.11), boot_shell, Vector3(x, FEET_Y + 0.050, 0.195))
+		_part(_skis_root, "HeelPiece", _box(0.082, 0.052, 0.10), boot_shell, Vector3(x, FEET_Y + 0.055, -0.155))
+		_part(_skis_root, "Sole", _box(0.126, 0.022, 0.30), dark, Vector3(x, FEET_Y + 0.017, 0.02))
+		# Compact boot: dark lower shell, white cuff, metal buckles.
+		_part(body, "Boot", _box(0.122, 0.100, 0.255), boot_shell, Vector3(x, FEET_Y + 0.098, 0.025))
+		_part(body, "BootToe", _box(0.112, 0.074, 0.10), boot_shell, Vector3(x, FEET_Y + 0.085, 0.185))
+		_part(body, "BootCuff", _cylinder(0.074, 0.082, 0.17), boot_cuff, Vector3(x, FEET_Y + 0.238, 0.0))
+		_part(body, "CuffStrap", _cylinder(0.078, 0.081, 0.022), boot_shell, Vector3(x, FEET_Y + 0.252, 0.0))
+		_part(body, "Buckle", _box(0.132, 0.020, 0.024), metal, Vector3(x, FEET_Y + 0.128, 0.135))
+		_part(body, "BuckleTop", _box(0.174, 0.018, 0.024), metal, Vector3(x, FEET_Y + 0.268, 0.064))
 
-	# ----- legs: bent knees in a skiing stance
+	# ----- legs: bent knees in a skiing stance, tracked for inside-knee drive
 	for side in [-1.0, 1.0]:
-		var x: float = 0.155 * side
-		var thigh := _part(body, "Thigh", _capsule(0.088, 0.50), pants, Vector3(x, -0.26, 0.07))
+		var x: float = 0.145 * side
+		var thigh := _part(body, "Thigh", _capsule(0.082, 0.49), pants, Vector3(x, -0.26, 0.07))
 		thigh.rotation.x = -0.46
-		var shin := _part(body, "Shin", _capsule(0.072, 0.44), pants, Vector3(x, -0.59, 0.08))
+		var shin := _part(body, "Shin", _capsule(0.066, 0.44), pants, Vector3(x, -0.585, 0.085))
 		shin.rotation.x = 0.49
-		_part(body, "KneePad", _sphere(0.091), dark, Vector3(x, -0.44, 0.165))
+		var knee := _part(body, "KneePad", _sphere(0.082), jacket_dark, Vector3(x, -0.44, 0.158))
+		knee.scale = Vector3(1.0, 1.12, 0.82)
+		_legs.append({
+			"side": side, "thigh": thigh, "shin": shin, "knee": knee,
+			"thigh_pos": thigh.position, "shin_pos": shin.position, "knee_pos": knee.position,
+		})
 
 	# ----- hips
-	var hips := _part(body, "Hips", _capsule(0.145, 0.38), pants, Vector3(0.0, -0.07, 0.02))
+	var hips := _part(body, "Hips", _capsule(0.135, 0.34), pants, Vector3(0.0, -0.06, 0.02))
 	hips.rotation.z = PI * 0.5
 
-	# ----- torso group (leaning forward slightly)
+	# ----- torso group: pivots at the hips
 	var torso := Node3D.new()
 	torso.name = "TorsoGroup"
 	torso.position = Vector3(0.0, -0.02, 0.0)
@@ -83,13 +100,13 @@ func _build() -> void:
 
 	_part(torso, "Torso", _make_torso_mesh(), jacket, Vector3.ZERO)
 	for side in [-1.0, 1.0]:
-		_part(torso, "Shoulder", _sphere(0.115), jacket, Vector3(0.225 * side, 0.585, 0.0))
-	_part(torso, "Collar", _cylinder(0.085, 0.10, 0.11), jacket_dark, Vector3(0.0, 0.73, 0.02))
-	var zip := _part(torso, "Zipper", _box(0.016, 0.24, 0.012), accent, Vector3(0.0, 0.565, 0.127))
+		_part(torso, "Shoulder", _sphere(0.098), jacket, Vector3(0.198 * side, 0.578, 0.0))
+	_part(torso, "Collar", _cylinder(0.080, 0.098, 0.11), jacket_dark, Vector3(0.0, 0.72, 0.02))
+	var zip := _part(torso, "Zipper", _box(0.014, 0.24, 0.010), accent, Vector3(0.0, 0.565, 0.126))
 	zip.rotation.x = -0.08
 
 	# Race bib on the back with skier number.
-	_part(torso, "Bib", _box(0.28, 0.32, 0.03), bib, Vector3(0.0, 0.37, -0.142))
+	_part(torso, "Bib", _box(0.255, 0.30, 0.014), bib, Vector3(0.0, 0.37, -0.136))
 	var number := Label3D.new()
 	number.name = "BibNumber"
 	number.text = number_text
@@ -99,60 +116,74 @@ func _build() -> void:
 	number.outline_size = 0
 	number.shaded = false
 	number.double_sided = false
-	number.position = Vector3(0.0, 0.37, -0.160)
+	number.position = Vector3(0.0, 0.37, -0.149)
 	number.rotation.y = PI
 	torso.add_child(number)
 
-	# ----- arms in a tucked racing position
+	# ----- arms tucked close to the body, hands together in front holding poles
 	for side in [-1.0, 1.0]:
-		var upper := _part(torso, "UpperArm", _capsule(0.068, 0.36), jacket, Vector3(0.255 * side, 0.47, 0.11))
-		upper.rotation.x = -0.80
-		upper.rotation.z = 0.26 * side
-		_part(torso, "Elbow", _sphere(0.07), jacket_dark, Vector3(0.31 * side, 0.385, 0.215))
-		var forearm := _part(torso, "Forearm", _capsule(0.058, 0.32), jacket, Vector3(0.335 * side, 0.255, 0.275))
-		forearm.rotation.x = -0.46
-		forearm.rotation.z = 0.20 * side
-		_part(torso, "Cuff", _cylinder(0.064, 0.066, 0.07), white_cloth, Vector3(0.355 * side, 0.155, 0.325))
-		_part(torso, "Glove", _sphere(0.075), dark, Vector3(0.37 * side, 0.10, 0.36))
+		var upper := _part(torso, "UpperArm", _capsule(0.060, 0.34), jacket, Vector3(0.220 * side, 0.492, 0.105))
+		upper.rotation.x = -0.74
+		upper.rotation.z = 0.14 * side
+		var elbow := _part(torso, "Elbow", _sphere(0.058), jacket, Vector3(0.246 * side, 0.402, 0.205))
+		elbow.scale = Vector3(1.0, 1.05, 1.0)
+		var forearm := _part(torso, "Forearm", _capsule(0.050, 0.30), jacket_dark, Vector3(0.256 * side, 0.272, 0.286))
+		forearm.rotation.x = -0.58
+		forearm.rotation.z = 0.05 * side
+		_part(torso, "Cuff", _cylinder(0.055, 0.057, 0.07), white_cloth, Vector3(0.262 * side, 0.176, 0.334))
+		var glove := _part(torso, "Glove", _sphere(0.064), dark, Vector3(0.265 * side, 0.128, 0.356))
+		glove.scale = Vector3(0.9, 1.0, 1.1)
 
-	# ----- head, gaiter, helmet, goggles
-	_part(torso, "Neck", _cylinder(0.075, 0.085, 0.13), skin, Vector3(0.0, 0.78, 0.035))
-	_part(torso, "Head", _sphere(0.135), skin, Vector3(0.0, 0.90, 0.055))
-	var gaiter := _part(torso, "Gaiter", _sphere(0.145), dark, Vector3(0.0, 0.83, 0.055))
+	# ----- head group: pivots at the neck so it can stay level and look ahead
+	_part(torso, "Neck", _cylinder(0.068, 0.078, 0.13), skin, Vector3(0.0, 0.78, 0.035))
+	var hp := Vector3(0.0, 0.80, 0.035)
+	_head_group = Node3D.new()
+	_head_group.name = "HeadGroup"
+	_head_group.position = hp
+	torso.add_child(_head_group)
+	_part(_head_group, "Head", _sphere(0.128), skin, Vector3(0.0, 0.90, 0.055) - hp)
+	var gaiter := _part(_head_group, "Gaiter", _sphere(0.140), dark, Vector3(0.0, 0.828, 0.055) - hp)
 	gaiter.scale = Vector3(1.0, 0.86, 0.98)
-	_part(torso, "Helmet", _sphere(0.166), helmet_white, Vector3(0.0, 0.93, 0.035))
-	# Helmet vents.
+	_part(_head_group, "Helmet", _sphere(0.162), helmet_white, Vector3(0.0, 0.93, 0.035) - hp)
+	# Flush vent slits and a thin dark stripe over the helmet.
 	for side in [-1.0, 1.0]:
-		_part(torso, "Vent", _box(0.028, 0.022, 0.21), dark, Vector3(0.055 * side, 1.078, 0.03))
-	# Strap ring around the helmet.
+		_part(_head_group, "Vent", _box(0.016, 0.010, 0.10), dark, Vector3(0.048 * side, 1.066, 0.03) - hp)
 	var strap := TorusMesh.new()
-	strap.inner_radius = 0.148
-	strap.outer_radius = 0.175
+	strap.inner_radius = 0.150
+	strap.outer_radius = 0.172
 	strap.rings = 20
 	strap.ring_segments = 8
-	_part(torso, "GoggleStrap", strap, dark, Vector3(0.0, 0.93, 0.035))
-	_part(torso, "GoggleFrame", _box(0.25, 0.10, 0.05), helmet_white, Vector3(0.0, 0.925, 0.165))
-	_part(torso, "Goggles", _box(0.225, 0.075, 0.06), lens, Vector3(0.0, 0.925, 0.185))
+	_part(_head_group, "GoggleStrap", strap, dark, Vector3(0.0, 0.93, 0.035) - hp)
 	var stripe_mesh := TorusMesh.new()
 	stripe_mesh.inner_radius = 0.160
-	stripe_mesh.outer_radius = 0.176
-	stripe_mesh.rings = 20
-	stripe_mesh.ring_segments = 8
-	var stripe := _part(torso, "HelmetStripe", stripe_mesh, accent, Vector3(0.0, 0.93, 0.035))
+	stripe_mesh.outer_radius = 0.168
+	stripe_mesh.rings = 24
+	stripe_mesh.ring_segments = 6
+	var stripe := _part(_head_group, "HelmetStripe", stripe_mesh, helmet_stripe, Vector3(0.0, 0.93, 0.035) - hp)
 	stripe.rotation.x = PI * 0.5
+	# Wraparound goggles: a curved white frame with a glossy dark lens shell.
+	var frame := _part(_head_group, "GoggleFrame", _sphere(0.150), helmet_white, Vector3(0.0, 0.922, 0.105) - hp)
+	frame.scale = Vector3(0.92, 0.47, 0.63)
+	var goggles := _part(_head_group, "Goggles", _sphere(0.150), lens, Vector3(0.0, 0.922, 0.114) - hp)
+	goggles.scale = Vector3(0.84, 0.39, 0.61)
+	goggles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# ----- ski poles trailing behind (pivoted for subtle sway)
+	# ----- ski poles tucked under the arms, trailing behind the hips
 	for side in [-1.0, 1.0]:
 		var pole_pivot := Node3D.new()
 		pole_pivot.name = "PolePivot"
-		pole_pivot.position = Vector3(0.43 * side, -0.37, -0.10)
-		body.add_child(pole_pivot)
-		var pole := _part(pole_pivot, "Pole", _cylinder(0.013, 0.016, 1.28), metal, Vector3.ZERO)
-		pole.rotation.x = 0.78
-		pole.rotation.z = -0.05 * side
-		var basket := _part(pole_pivot, "PoleBasket", _cylinder(0.055, 0.055, 0.022), dark, Vector3(0.025 * side, -0.41, -0.355))
-		basket.rotation.x = 0.78
-		_part(body, "PoleGrip", _cylinder(0.028, 0.03, 0.14), dark, Vector3(0.405 * side, 0.04, 0.35))
+		pole_pivot.position = Vector3(0.265 * side, 0.128, 0.356)
+		torso.add_child(pole_pivot)
+		# Local shaft direction ~ (0, 0.57, 0.82); the torso's forward tuck
+		# turns it into a near-horizontal pole pointing back and down.
+		var theta := 0.97
+		var axis := Vector3(0.0, cos(theta), sin(theta))
+		var grip := _part(pole_pivot, "PoleGrip", _cylinder(0.024, 0.026, 0.13), dark, axis * 0.02)
+		grip.rotation.x = theta
+		var pole := _part(pole_pivot, "Pole", _cylinder(0.011, 0.014, 1.25), metal, -axis * 0.52)
+		pole.rotation.x = theta
+		var basket := _part(pole_pivot, "PoleBasket", _cylinder(0.048, 0.048, 0.016), dark, -axis * 1.06)
+		basket.rotation.x = theta
 		_poles.append(pole_pivot)
 
 func _make_torso_mesh() -> ArrayMesh:
@@ -160,13 +191,13 @@ func _make_torso_mesh() -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# y, half-width, half-depth: tapered waist to broad chest and shoulders.
 	var rings := [
-		[0.00, 0.152, 0.104],
-		[0.10, 0.148, 0.100],
-		[0.28, 0.184, 0.120],
-		[0.46, 0.220, 0.136],
-		[0.60, 0.236, 0.126],
-		[0.70, 0.188, 0.104],
-		[0.755, 0.100, 0.080],
+		[0.00, 0.150, 0.102],
+		[0.10, 0.146, 0.098],
+		[0.28, 0.180, 0.118],
+		[0.46, 0.214, 0.132],
+		[0.60, 0.228, 0.122],
+		[0.70, 0.184, 0.102],
+		[0.755, 0.098, 0.078],
 	]
 	var segs := 16
 	for ri in range(rings.size()):
@@ -225,9 +256,10 @@ func _make_ski_mesh() -> ArrayMesh:
 		[1.03, 0.046, 0.115],
 	]
 	var thick := 0.020
-	var side_col := Color(0.08, 0.09, 0.12)
-	var base_col := Color(0.10, 0.11, 0.14)
-	var center_col := Color(0.05, 0.08, 0.15)
+	var side_col := Color(0.07, 0.08, 0.10)
+	var base_col := Color(0.09, 0.10, 0.13)
+	var top_white := Color(0.93, 0.95, 0.98)
+	var top_red := Color(0.80, 0.13, 0.11)
 	for i in range(stations.size()):
 		var z: float = stations[i][0]
 		var w: float = stations[i][1]
@@ -236,7 +268,7 @@ func _make_ski_mesh() -> ArrayMesh:
 		var top_y := lift + t
 		# Top sheet: three longitudinal columns so the centre graphic stripe shows.
 		var cols := [-w, -w * 0.32, w * 0.32, w]
-		var col_colors := [accent_color, center_col, accent_color]
+		var col_colors := [top_white, top_red, top_white]
 		for c in range(3):
 			st.set_color(col_colors[c])
 			st.set_uv(Vector2(float(c) / 3.0, z))
@@ -347,7 +379,7 @@ func _fabric_normal_tex() -> NoiseTexture2D:
 		return _fabric_normal_cache
 	var n := FastNoiseLite.new()
 	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	n.frequency = 0.085
+	n.frequency = 0.11
 	n.fractal_type = FastNoiseLite.FRACTAL_FBM
 	n.fractal_octaves = 2
 	n.fractal_gain = 0.5
@@ -356,7 +388,7 @@ func _fabric_normal_tex() -> NoiseTexture2D:
 	t.height = 128
 	t.seamless = true
 	t.as_normal_map = true
-	t.bump_strength = 2.5
+	t.bump_strength = 1.8
 	t.generate_mipmaps = true
 	t.noise = n
 	_fabric_normal_cache = t
@@ -367,11 +399,11 @@ func _fabric_albedo_tex() -> NoiseTexture2D:
 		return _fabric_albedo_cache
 	var n := FastNoiseLite.new()
 	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	n.frequency = 0.06
+	n.frequency = 0.08
 	n.fractal_type = FastNoiseLite.FRACTAL_FBM
 	n.fractal_octaves = 2
 	var ramp := Gradient.new()
-	ramp.set_color(0, Color(0.72, 0.72, 0.72))
+	ramp.set_color(0, Color(0.86, 0.86, 0.86))
 	ramp.set_color(1, Color(1.0, 1.0, 1.0))
 	var t := NoiseTexture2D.new()
 	t.width = 128
@@ -404,8 +436,8 @@ func _cloth(color: Color, roughness: float, normal_scale: float = 0.5, rim: floa
 	m.albedo_texture = _fabric_albedo_tex()
 	m.normal_enabled = true
 	m.normal_texture = _fabric_normal_tex()
-	m.normal_scale = normal_scale
-	m.uv1_scale = Vector3(2.5, 2.5, 2.5)
+	m.normal_scale = normal_scale * 0.72
+	m.uv1_scale = Vector3(3.5, 3.5, 3.5)
 	return m
 
 func _box(x: float, y: float, z: float) -> BoxMesh:
@@ -450,28 +482,66 @@ func _part(parent: Node3D, part_name: String, mesh: Mesh, mat: Material, pos: Ve
 func land(strength: float) -> void:
 	_land_impulse = maxf(_land_impulse, clampf(strength, 0.0, 1.0))
 
-## Procedural movement: skis carve toward the turn, poles sway, torso tucks.
-func animate(delta: float, steer: float, speed_ratio: float, grounded: bool) -> void:
+## Procedural movement. `lean` is the controller's turn-lean intent (positive
+## when turning right). Feet and skis stay planted; the torso leans and
+## counter-twists from the hips, the head stays level and looks into the turn.
+func animate(delta: float, steer: float, speed_ratio: float, grounded: bool, lean: float = 0.0) -> void:
 	_anim_time += delta * (1.0 + speed_ratio * 5.0)
 	_land_impulse = lerpf(_land_impulse, 0.0, clampf(7.0 * delta, 0.0, 1.0))
+	var p := clampf(10.0 * delta, 0.0, 1.0)
+	var q := clampf(7.0 * delta, 0.0, 1.0)
+
+	# Skis lead the turn, bank onto their edges and drive off the inside edge.
 	if _skis_root != null:
-		# Skis lead the turn (into the carve) and bank onto their edges, while
-		# the upper body stays squarer to the fall line.
 		var target_yaw := -steer * 0.20 if grounded else -steer * 0.08
-		var target_bank := steer * 0.18 if grounded else steer * 0.05
-		_skis_root.rotation.y = lerpf(_skis_root.rotation.y, target_yaw, clampf(10.0 * delta, 0.0, 1.0))
+		var target_bank := steer * 0.24 if grounded else steer * 0.04
+		_skis_root.rotation.y = lerpf(_skis_root.rotation.y, target_yaw, p)
 		_skis_root.rotation.z = lerpf(_skis_root.rotation.z, target_bank, clampf(9.0 * delta, 0.0, 1.0))
+
+	# Inside knee drives toward the turn; both knees absorb landings.
+	for leg in _legs:
+		var side: float = leg["side"]
+		var inside := clampf(-steer * side, 0.0, 1.0) * (1.0 if grounded else 0.25)
+		var inside_dir := -signf(steer)
+		var shift_x := inside_dir * 0.055 * inside
+		var drop := 0.028 * inside + 0.05 * _land_impulse
+		var knee: MeshInstance3D = leg["knee"]
+		var shin: MeshInstance3D = leg["shin"]
+		var thigh: MeshInstance3D = leg["thigh"]
+		var knee_base: Vector3 = leg["knee_pos"]
+		var shin_base: Vector3 = leg["shin_pos"]
+		var thigh_base: Vector3 = leg["thigh_pos"]
+		knee.position = knee.position.lerp(knee_base + Vector3(shift_x * 1.25, -drop * 0.9, 0.0), p)
+		shin.position = shin.position.lerp(shin_base + Vector3(shift_x * 0.85, -drop * 0.45, 0.0), p)
+		thigh.position = thigh.position.lerp(thigh_base + Vector3(shift_x * 0.35, 0.0, 0.0), p)
+
+	# Poles sway slightly with the turn and tuck tighter at speed.
 	for i in range(_poles.size()):
-		var sway := sin(_anim_time * 2.2 + float(i) * 0.7) * 0.035
+		var sway := sin(_anim_time * 2.2 + float(i) * 0.7) * 0.03
+		sway += 0.05 * steer * (1.0 if i == 0 else -0.4)
 		if not grounded:
 			sway *= 0.4
-		_poles[i].rotation.x = lerpf(_poles[i].rotation.x, sway, clampf(8.0 * delta, 0.0, 1.0))
+		_poles[i].rotation.x = lerpf(_poles[i].rotation.x, sway, q)
+
 	if _torso_group != null:
 		var target_tuck := 0.30 + 0.07 * speed_ratio + 0.24 * _land_impulse
 		if not grounded:
 			target_tuck = 0.22
 		_torso_group.rotation.x = lerpf(_torso_group.rotation.x, target_tuck, clampf(6.0 * delta, 0.0, 1.0))
+		_torso_group.rotation.y = lerpf(_torso_group.rotation.y, steer * 0.10 if grounded else steer * 0.03, q)
+		# Upper body leans into the turn around the hips and shifts weight
+		# toward the inside, while the legs and feet stay planted.
+		var torso_lean := lean * 0.44 if grounded else lean * 0.25
+		_torso_group.rotation.z = lerpf(_torso_group.rotation.z, torso_lean, q)
+		_torso_group.position.x = lerpf(_torso_group.position.x, -lean * 0.20, q)
 		var bob := sin(_anim_time * 1.7) * 0.008 * speed_ratio if grounded else 0.0
 		_torso_group.position.y = lerpf(_torso_group.position.y, -0.02 + bob - 0.12 * _land_impulse, clampf(8.0 * delta, 0.0, 1.0))
-		var target_twist := steer * 0.09 if grounded else steer * 0.03
-		_torso_group.rotation.y = lerpf(_torso_group.rotation.y, target_twist, clampf(7.0 * delta, 0.0, 1.0))
+
+	if _head_group != null:
+		# Keep the eyes level with the horizon and look into the turn.
+		var torso_roll := _torso_group.rotation.z + body.rotation.z if _torso_group != null else 0.0
+		var level := clampf(-torso_roll * 0.85, -0.4, 0.4)
+		_head_group.rotation.z = lerpf(_head_group.rotation.z, level, p)
+		var torso_pitch := _torso_group.rotation.x if _torso_group != null else 0.0
+		_head_group.rotation.x = lerpf(_head_group.rotation.x, -torso_pitch * 0.48, q)
+		_head_group.rotation.y = lerpf(_head_group.rotation.y, -steer * 0.20 * (0.35 + 0.65 * speed_ratio), q)

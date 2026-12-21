@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform vec3 snow_color : source_color = vec3(0.89, 0.94, 1.0);
-uniform float snow_amount = 0.66;
+uniform float snow_amount = 0.62;
 
 varying vec3 world_pos;
 varying vec3 world_normal;

@@ -1,10 +1,10 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 
-uniform vec3 rock_color : source_color = vec3(0.35, 0.40, 0.52);
-uniform vec3 rock_shade : source_color = vec3(0.17, 0.23, 0.36);
-uniform vec3 snow_color : source_color = vec3(0.91, 0.95, 1.0);
-uniform vec3 snow_shade : source_color = vec3(0.60, 0.72, 0.90);
+uniform vec3 rock_color : source_color = vec3(0.34, 0.36, 0.45);
+uniform vec3 rock_shade : source_color = vec3(0.13, 0.17, 0.27);
+uniform vec3 snow_color : source_color = vec3(0.92, 0.95, 1.0);
+uniform vec3 snow_shade : source_color = vec3(0.58, 0.71, 0.90);
 uniform vec3 sun_dir = vec3(0.25, 0.55, -0.8);
 
 varying vec3 world_pos;
@@ -42,13 +42,18 @@ void fragment() {
 	vec2 p = world_pos.xz * 0.0085 + world_pos.y * 0.004;
 	float n = fbm2(p);
 	float ridges = fbm2(p * 2.7 + vec2(3.1, 7.7));
+	float strata = fbm2(vec2(p.x * 1.2 + p.y * 2.3, world_pos.y * 0.055 + p.y));
 
-	// Snow clings to peaks with noise-broken rock streaks.
-	float snow = clamp(snow_baked + (n - 0.5) * 0.42 + (ridges - 0.5) * 0.16, 0.0, 1.0);
-	snow = smoothstep(0.32, 0.68, snow);
+	// Snow clings to peaks and gentler slopes; steep faces expose rock bands.
+	float slope = clamp(world_normal.y, 0.0, 1.0);
+	float snow_slope = smoothstep(0.28, 0.66, slope + (n - 0.5) * 0.30);
+	float snow = clamp(snow_baked + (n - 0.5) * 0.42 + (ridges - 0.5) * 0.18, 0.0, 1.0);
+	snow = smoothstep(0.30, 0.68, snow) * snow_slope;
 
 	float ndl = clamp(dot(world_normal, normalize(sun_dir)), 0.0, 1.0);
-	vec3 rock = mix(rock_shade, rock_color, 0.25 + 0.75 * ndl) * (0.86 + 0.28 * ridges);
-	vec3 snowc = mix(snow_shade, snow_color, smoothstep(0.08, 0.75, ndl));
+	vec3 rock = mix(rock_shade, rock_color, 0.18 + 0.82 * ndl);
+	rock *= (0.78 + 0.36 * ridges) * (0.86 + 0.28 * strata);
+	vec3 snowc = mix(snow_shade, snow_color, smoothstep(0.05, 0.72, ndl));
+	snowc *= 0.94 + 0.08 * n;
 	ALBEDO = mix(rock, snowc, snow);
 }

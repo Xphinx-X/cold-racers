@@ -39,38 +39,41 @@ static func make_rock_mesh(seed_value: float, radius: float = 1.6) -> ArrayMesh:
 	return st.commit()
 
 static func _rock_color(d: Vector3, seed_value: float) -> Color:
-	var rock_dark := Color(0.22, 0.23, 0.26)
-	var rock_light := Color(0.43, 0.42, 0.43)
+	var rock_dark := Color(0.15, 0.155, 0.18)
+	var rock_light := Color(0.34, 0.33, 0.34)
 	var rock_t := 0.5 + 0.5 * sin(d.x * 7.0 + d.z * 5.0 + seed_value)
 	var base := rock_dark.lerp(rock_light, rock_t)
 	var warm := 0.5 + 0.5 * sin(d.y * 4.0 + seed_value * 1.3)
-	return base.lerp(Color(0.40, 0.35, 0.30), warm * 0.22)
+	return base.lerp(Color(0.34, 0.29, 0.25), warm * 0.22)
 
 static func make_pine_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(0)
 
-	_add_cylinder(st, 0.0, 0.15, 1.8, 6, Color(0.20, 0.14, 0.09))
+	_add_cylinder(st, 0.0, 0.17, 0.09, 1.9, 7, Color(0.19, 0.13, 0.085))
 
-	var dark := Color(0.032, 0.086, 0.052)
-	var mid := Color(0.050, 0.125, 0.072)
-	var tip := Color(0.078, 0.170, 0.096)
+	var dark := Color(0.030, 0.080, 0.050)
+	var mid := Color(0.048, 0.118, 0.068)
+	var tip := Color(0.072, 0.160, 0.090)
 
-	# Overlapping branch tiers with jagged, drooping rims (base y, radius, height).
+	# Eight overlapping, irregular branch tiers give a fuller spruce silhouette
+	# (base y, radius, height).
 	var tiers := [
-		[0.85, 1.22, 1.20],
-		[1.65, 1.10, 1.15],
-		[2.45, 0.96, 1.10],
-		[3.25, 0.82, 1.05],
-		[4.00, 0.66, 1.00],
-		[4.70, 0.50, 0.98],
+		[0.78, 1.28, 1.18],
+		[1.42, 1.20, 1.12],
+		[2.04, 1.10, 1.07],
+		[2.64, 0.99, 1.02],
+		[3.22, 0.87, 0.97],
+		[3.78, 0.74, 0.93],
+		[4.32, 0.60, 0.90],
+		[4.84, 0.44, 0.88],
 	]
 	for ti in range(tiers.size()):
 		var base_y: float = tiers[ti][0]
 		var radius: float = tiers[ti][1]
 		var height: float = tiers[ti][2]
-		_add_pine_tier(st, base_y, radius, height, 10, ti, dark, mid, tip)
+		_add_pine_tier(st, base_y, radius, height, 12, ti, dark, mid, tip)
 
 	st.generate_normals()
 	return st.commit()
@@ -87,11 +90,11 @@ static func _add_pine_tier(st: SurfaceTool, base_y: float, radius: float, height
 		var a := TAU * float(s) / float(segments) + float(tier_index) * 0.37
 		inner.append(Vector3(cos(a) * inner_r, inner_y, sin(a) * inner_r))
 		inner_under.append(Vector3(cos(a) * under_r, under_y, sin(a) * under_r))
-		# Alternating branch lengths plus a little jitter give a natural ragged rim.
-		var len_t := 1.0 if s % 2 == 0 else 0.80
-		len_t += 0.07 * sin(float(s) * 2.7 + float(tier_index) * 1.9)
+		# Irregular branch lengths with drooping tips give a natural ragged rim.
+		var len_t := 0.88 + 0.12 * sin(float(s) * 2.15 + float(tier_index) * 1.7)
+		len_t += 0.07 * sin(float(s) * 4.3 + float(tier_index) * 0.9)
 		var r_out := radius * len_t
-		var y_out := base_y + 0.06 * sin(float(s) * 1.7 + float(tier_index) * 0.8)
+		var y_out := base_y - 0.04 + 0.07 * sin(float(s) * 1.7 + float(tier_index) * 0.8)
 		outer.append(Vector3(cos(a) * r_out, y_out, sin(a) * r_out))
 
 	for s in range(segments):
@@ -105,14 +108,14 @@ static func _add_pine_tier(st: SurfaceTool, base_y: float, radius: float, height
 		_add_tri(st, inner_under[s], inner_under[n], outer[s], under_col, under_col, under_col)
 		_add_tri(st, inner_under[n], outer[n], outer[s], under_col, under_col, under_col)
 
-static func _add_cylinder(st: SurfaceTool, base_y: float, radius: float, height: float, segments: int, color: Color) -> void:
+static func _add_cylinder(st: SurfaceTool, base_y: float, bottom_radius: float, top_radius: float, height: float, segments: int, color: Color) -> void:
 	for i in range(segments):
 		var a0 := TAU * float(i) / float(segments)
 		var a1 := TAU * float(i + 1) / float(segments)
-		var p0 := Vector3(cos(a0) * radius, base_y, sin(a0) * radius)
-		var p1 := Vector3(cos(a1) * radius, base_y, sin(a1) * radius)
-		var q0 := p0 + Vector3(0.0, height, 0.0)
-		var q1 := p1 + Vector3(0.0, height, 0.0)
+		var p0 := Vector3(cos(a0) * bottom_radius, base_y, sin(a0) * bottom_radius)
+		var p1 := Vector3(cos(a1) * bottom_radius, base_y, sin(a1) * bottom_radius)
+		var q0 := Vector3(cos(a0) * top_radius, base_y + height, sin(a0) * top_radius)
+		var q1 := Vector3(cos(a1) * top_radius, base_y + height, sin(a1) * top_radius)
 		_add_tri(st, p0, p1, q1, color, color, color)
 		_add_tri(st, p0, q1, q0, color, color, color)
 
@@ -185,21 +188,21 @@ static func make_mountain_range() -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 987654
-	var peaks := 84
+	var peaks := 92
 	for i in range(peaks):
 		var angle := TAU * float(i) / float(peaks) + rng.randf_range(-0.04, 0.04)
-		var dist := rng.randf_range(840.0, 1280.0)
+		var dist := rng.randf_range(800.0, 1320.0)
 		var base_center := Vector3(cos(angle) * dist, -230.0, 80.0 + sin(angle) * dist)
-		var peak_h := rng.randf_range(220.0, 420.0)
-		var base_r := rng.randf_range(240.0, 430.0)
+		var peak_h := rng.randf_range(220.0, 430.0)
+		var base_r := rng.randf_range(230.0, 440.0)
 		_add_mountain(st, base_center, base_r, peak_h, angle)
 
 	st.generate_normals()
 	return st.commit()
 
 static func _add_mountain(st: SurfaceTool, base_center: Vector3, base_radius: float, height: float, seed_angle: float) -> void:
-	var segments := 16
-	var levels := 6
+	var segments := 18
+	var levels := 7
 	var rings: Array = []
 	for l in range(levels):
 		var t := float(l) / float(levels)
@@ -208,12 +211,13 @@ static func _add_mountain(st: SurfaceTool, base_center: Vector3, base_radius: fl
 		var ring: Array = []
 		for s in range(segments):
 			var a := TAU * float(s) / float(segments) + seed_angle
-			# Broad buttresses plus finer gullies carve a craggier silhouette.
-			var buttress := 0.24 * sin(a * 3.0 + seed_angle * 4.0) * (1.0 - t)
-			var gully := 0.13 * sin(a * 7.0 + seed_angle * 9.0 + float(l) * 1.4)
-			var rr := r * (0.86 + buttress + gully * (0.35 + 0.65 * (1.0 - t)))
+			# Broad buttresses, spurs and finer gullies break up the cone shape.
+			var buttress := 0.20 * sin(a * 3.0 + seed_angle * 4.0) * (1.0 - t)
+			var spur := 0.16 * sin(a * 5.0 + seed_angle * 6.0 + float(l) * 0.8) * (1.0 - 0.45 * t)
+			var gully := 0.09 * sin(a * 9.0 + seed_angle * 9.0 + float(l) * 1.4)
+			var rr := r * (0.86 + buttress + spur + gully * (0.40 + 0.60 * (1.0 - t)))
 			# Ridge crests wander up and down instead of forming flat rings.
-			var ridge := height * 0.075 * sin(a * 2.0 + seed_angle * 2.6 + float(l) * 0.9) * t * (1.0 - t) * 2.4
+			var ridge := height * 0.09 * sin(a * 2.0 + seed_angle * 2.6 + float(l) * 0.9) * t * (1.0 - t) * 2.4
 			ring.append(Vector3(base_center.x + cos(a) * rr, y + ridge, base_center.z + sin(a) * rr))
 		rings.append(ring)
 	var apex := Vector3(
