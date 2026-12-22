@@ -43,6 +43,10 @@ var _wall_free_time := 0.0
 var _visual_lean := 0.0
 var _landing_grip_loss := 0.0
 var _coyote := 0.0
+var _launch_push := Vector3.ZERO
+var _yaw_rate := 0.0
+var _ramp_launch_normal := Vector3.ZERO
+var _ramp_rise := 0.0
 
 func _ready() -> void:
 	floor_max_angle = deg_to_rad(50.0)
@@ -74,9 +78,9 @@ func _ensure_effects() -> void:
 	# A light dust cloud kicked up while gliding fast, plus a heavier plume
 	# that only fires when carving hard, crossing powder or stomping a landing.
 	# Fine snow dust: smaller, softer grains rather than big white blobs.
-	_mist = _make_snow_emitter("SnowMist", 36, 0.50, Vector3(0.20, 0.02, 0.10), 0.095, 1.0, 2.6)
+	_mist = _make_snow_emitter("SnowMist", 40, 0.50, Vector3(0.20, 0.02, 0.10), 0.105, 1.0, 2.6)
 	_mist.position = Vector3(0.0, -0.80, -0.22)
-	_spray = _make_snow_emitter("SnowSpray", 84, 0.80, Vector3(0.18, 0.02, 0.09), 0.125, 2.0, 5.2)
+	_spray = _make_snow_emitter("SnowSpray", 92, 0.80, Vector3(0.18, 0.02, 0.09), 0.135, 2.0, 5.2)
 	_spray.position = Vector3(0.0, -0.79, -0.28)
 
 	_trail = SkiTrail.new()
@@ -192,14 +196,24 @@ func _physics_process(delta: float) -> void:
 		_coyote = GameConstants.JUMP_COYOTE_TIME
 	else:
 		_coyote = maxf(_coyote - delta, 0.0)
+	var prev_yaw := rotation.y
 	var on_ramp := _check_ramp() if grounded else false
 	steer_input = 0.0
 	if race_active:
 		_steer(delta)
+	# Actual yaw rate drives the body lean further down (lateral acceleration).
+	var yaw_delta := angle_difference(prev_yaw, rotation.y)
+	_yaw_rate = lerpf(_yaw_rate, yaw_delta / maxf(delta, 0.0001), clampf(16.0 * delta, 0.0, 1.0))
 
 	var jumped := false
 	if race_active and (grounded or _coyote > 0.0) and Input.is_action_just_pressed("ui_accept"):
-		velocity.y = jump_velocity
+		# Pop along the surface normal: flat snow jumps straight up, while a
+		# sloped piste pushes the skier slightly forward as the snow pushes back.
+		var jn := get_floor_normal() if grounded else _last_floor_normal
+		if jn == Vector3.ZERO or jn.y < 0.3:
+			jn = Vector3.UP
+		velocity.y = jn.y * jump_velocity
+		_launch_push = Vector3(jn.x, 0.0, jn.z) * jump_velocity
 		grounded = false
 		jumped = true
 		_coyote = 0.0
@@ -208,6 +222,20 @@ func _physics_process(delta: float) -> void:
 	if grounded:
 		if race_active:
 			var n := get_floor_normal()
+			if on_ramp:
+				# Near the lip the capsule can touch the crest edge and report a
+				# flat, backward-tilted normal. Hold on to the steepest forward
+				# ramp normal seen on this kicker so the launch still converts
+				# speed along the ramp instead of popping only weakly.
+				var heading := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+				var rise_now := -(n.x * heading.x + n.z * heading.z) / maxf(n.y, 0.1)
+				if _ramp_launch_normal == Vector3.ZERO or rise_now > _ramp_rise:
+					_ramp_launch_normal = n
+					_ramp_rise = rise_now
+				n = _ramp_launch_normal
+			else:
+				_ramp_launch_normal = Vector3.ZERO
+				_ramp_rise = 0.0
 			_last_floor_normal = n
 			surface_piste = TrackMath.piste_mask(global_position.x, global_position.z)
 			var powder := 1.0 - surface_piste
@@ -247,8 +275,14 @@ func _physics_process(delta: float) -> void:
 	velocity.z = travel_dir.z * current_speed
 	if grounded:
 		velocity.y = -2.0
+		_launch_push = Vector3.ZERO
 	elif not jumped:
 		velocity.y -= GameConstants.GRAVITY * delta
+		# Carry the forward part of a slope-normal jump pop through the air,
+		# decaying gently with air drag.
+		velocity.x += _launch_push.x
+		velocity.z += _launch_push.z
+		_launch_push *= exp(-0.25 * delta)
 
 	var pre_velocity := velocity
 	var move_velocity := velocity
@@ -264,6 +298,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = maxf(velocity.y, current_speed * sin(ramp_angle) + GameConstants.RAMP_POP)
 		current_speed *= cos(ramp_angle)
 	if now_grounded:
+		_launch_push = Vector3.ZERO
 		if not was_grounded and race_active:
 			# Impact is measured along the landing surface normal: a steep
 			# downslope that falls away beneath the skier cushions the touchdown,
@@ -325,13 +360,15 @@ func _handle_wall_contacts(pre_velocity: Vector3, delta: float) -> void:
 func _on_land(impact_speed: float) -> void:
 	var excess := maxf(0.0, impact_speed - 2.5)
 	var loss := clampf(excess * GameConstants.LANDING_SPEED_LOSS, 0.0, 0.25)
-	# Landing with the skis across the direction of travel scrubs extra speed.
+	# Landing with the skis across the direction of travel scrubs extra speed and
+	# washes the edges out for a moment, so a crooked landing skids before it
+	# bites again instead of carving away cleanly.
 	var slip := absf(angle_difference(_travel_yaw, rotation.y))
-	var misalign := smoothstep(0.22, 1.05, slip)
-	loss = clampf(loss + misalign * GameConstants.LANDING_ALIGN_LOSS, 0.0, 0.45)
+	var misalign := smoothstep(0.20, 1.15, slip)
+	loss = clampf(loss + misalign * GameConstants.LANDING_ALIGN_LOSS, 0.0, 0.50)
 	current_speed *= 1.0 - loss
 	var impact_t := clampf(excess / 14.0, 0.0, 1.0)
-	_landing_grip_loss = clampf(maxf(_landing_grip_loss, 0.2 + 0.5 * impact_t + 0.35 * misalign), 0.0, 1.0)
+	_landing_grip_loss = clampf(maxf(_landing_grip_loss, 0.2 + 0.5 * impact_t + 0.44 * misalign), 0.0, 1.0)
 	_spray_burst_timer = clampf(0.12 + impact_speed * 0.02 + misalign * 0.22, 0.12, 0.55)
 	if visual != null:
 		visual.land(clampf(impact_speed / 14.0, 0.15, 1.0))
@@ -418,9 +455,13 @@ func _update_visual(delta: float) -> void:
 	if visual == null:
 		return
 	var speed_ratio := clampf(current_speed / max_speed, 0.0, 1.0)
-	var target_lean := (0.34 + 0.14 * speed_ratio) * steer_input if race_active else 0.0
-	if not grounded:
-		target_lean *= 0.4
+	# Body lean follows real lateral acceleration in the turn:
+	# tan(lean) = v * yaw_rate / g, softened for the rig's proportions. Slow
+	# pivots barely lean and mid-air the body stays almost upright.
+	var lean_from_turn := atan(-current_speed * _yaw_rate / GameConstants.GRAVITY)
+	var target_lean := 0.0
+	if race_active:
+		target_lean = clampf(lean_from_turn * (0.64 if grounded else 0.30), -0.62, 0.62)
 	_visual_lean = lerpf(_visual_lean, target_lean, clampf(8.0 * delta, 0.0, 1.0))
 
 	var target_pitch := 0.0

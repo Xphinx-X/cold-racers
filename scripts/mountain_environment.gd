@@ -41,11 +41,11 @@ func _ready() -> void:
 func _build_sky_and_sun() -> void:
 	var sky_mat := ShaderMaterial.new()
 	sky_mat.shader = SKY_SHADER
-	sky_mat.set_shader_parameter("zenith_color", Color(0.07, 0.22, 0.52))
-	sky_mat.set_shader_parameter("horizon_color", Color(0.76, 0.86, 0.96))
-	sky_mat.set_shader_parameter("ground_color", Color(0.55, 0.65, 0.80))
-	sky_mat.set_shader_parameter("sun_color", Color(1.0, 0.90, 0.76))
-	sky_mat.set_shader_parameter("cloud_amount", 0.68)
+	sky_mat.set_shader_parameter("zenith_color", Color(0.045, 0.17, 0.46))
+	sky_mat.set_shader_parameter("horizon_color", Color(0.78, 0.88, 0.97))
+	sky_mat.set_shader_parameter("ground_color", Color(0.56, 0.66, 0.82))
+	sky_mat.set_shader_parameter("sun_color", Color(1.0, 0.90, 0.75))
+	sky_mat.set_shader_parameter("cloud_amount", 0.66)
 
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
@@ -55,25 +55,26 @@ func _build_sky_and_sun() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.90
+	env.ambient_light_energy = 0.74
 	env.ambient_light_sky_contribution = 1.0
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_white = 5.5
+	env.tonemap_white = 6.0
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.72, 0.83, 0.96)
+	env.fog_light_color = Color(0.70, 0.82, 0.97)
 	env.fog_light_energy = 1.0
-	env.fog_sun_scatter = 0.35
-	env.fog_density = 0.0009
-	env.fog_aerial_perspective = 0.55
-	env.fog_sky_affect = 0.35
+	env.fog_sun_scatter = 0.45
+	env.fog_density = 0.00085
+	env.fog_aerial_perspective = 0.70
+	env.fog_sky_affect = 0.30
 	env.glow_enabled = true
-	env.glow_intensity = 0.34
-	env.glow_bloom = 0.05
-	env.glow_hdr_threshold = 1.08
+	env.glow_intensity = 0.42
+	env.glow_bloom = 0.06
+	env.glow_hdr_threshold = 1.10
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.07
-	env.adjustment_saturation = 1.06
+	env.adjustment_contrast = 1.12
+	env.adjustment_saturation = 1.10
+	env.adjustment_brightness = 1.02
 
 	var we := WorldEnvironment.new()
 	we.name = "WorldEnvironment"
@@ -82,26 +83,27 @@ func _build_sky_and_sun() -> void:
 
 	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
-	# Lower late-afternoon sun rakes across the slope for long, soft shadows.
-	sun.rotation_degrees = Vector3(-32.0, 158.0, 0.0)
-	sun.light_color = Color(1.0, 0.94, 0.85)
-	sun.light_energy = 1.5
+	# Lower late-afternoon sun rakes across the slope for long, warm shadows
+	# and strong relief on the snow and distant peaks.
+	sun.rotation_degrees = Vector3(-29.0, 151.0, 0.0)
+	sun.light_color = Color(1.0, 0.92, 0.80)
+	sun.light_energy = 1.75
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 100.0
+	sun.directional_shadow_max_distance = 120.0
 	sun.directional_shadow_blend_splits = true
 	sun.shadow_bias = 0.05
 	sun.shadow_normal_bias = 1.4
 	# A slightly larger sun disc softens shadow edges like real mountain light.
-	sun.shadow_blur = 1.8
-	sun.light_angular_distance = 0.7
+	sun.shadow_blur = 2.0
+	sun.light_angular_distance = 0.85
 	add_child(sun)
 
 	var fill := DirectionalLight3D.new()
 	fill.name = "SkyFill"
 	fill.rotation_degrees = Vector3(46.0, -20.0, 0.0)
-	fill.light_color = Color(0.60, 0.74, 1.0)
-	fill.light_energy = 0.32
+	fill.light_color = Color(0.58, 0.72, 1.0)
+	fill.light_energy = 0.36
 	fill.shadow_enabled = false
 	add_child(fill)
 
@@ -222,10 +224,14 @@ func _build_trees() -> void:
 
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
 	mm.mesh = MeshFactory.make_pine_mesh()
 	mm.instance_count = transforms.size()
 	for i in range(transforms.size()):
 		mm.set_instance_transform(i, transforms[i])
+		# Slight per-tree tint variation so the forest is not a single green.
+		var tint := rng.randf_range(0.82, 1.06)
+		mm.set_instance_color(i, Color(tint * rng.randf_range(0.94, 1.06), tint, tint * rng.randf_range(0.86, 1.02)))
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "PineForest"
 	mmi.multimesh = mm
@@ -295,7 +301,8 @@ func _build_rocks() -> void:
 		var y := TrackMath.terrain_height(x, z)
 		var body := StaticBody3D.new()
 		body.name = "Rock%d" % i
-		body.position = Vector3(x, y + 0.55 * s, z)
+		# Sink the boulder into the snow so its base never floats above the slope.
+		body.position = Vector3(x, y + 0.36 * s, z)
 		body.rotation.y = rng.randf_range(0.0, TAU)
 		body.add_to_group("obstacle")
 		slope.add_child(body)

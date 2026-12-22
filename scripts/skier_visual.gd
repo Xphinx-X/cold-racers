@@ -35,22 +35,26 @@ func _ready() -> void:
 	_build()
 
 func _build() -> void:
-	var pants := _cloth(Color(0.08, 0.10, 0.17), 0.84, 0.5, 0.18)
+	var pants_color := Color(0.105, 0.125, 0.205)
+	var pants := _cloth(pants_color, 0.84, 0.5, 0.18)
+	var pants_panel := _cloth_vc(0.84, 0.5, 0.18)
 	var jacket := _cloth(suit_color, 0.58, 0.42, 0.34)
+	var jacket_torso := _cloth_vc(0.58, 0.42, 0.34)
 	var jacket_dark := _cloth(suit_color.darkened(0.22), 0.62, 0.42, 0.28)
 	var dark := _cloth(Color(0.045, 0.045, 0.06), 0.58, 0.42, 0.2)
 	var white_cloth := _cloth(Color(0.90, 0.93, 0.97), 0.5, 0.3, 0.28)
-	var helmet_white := _mat(Color(0.91, 0.94, 0.98), 0.2, 0.0, 0.35, 0.8)
-	var helmet_stripe := _mat(Color(0.11, 0.12, 0.15), 0.3, 0.1, 0.3, 0.6)
+	var helmet_white := _mat(Color(0.86, 0.895, 0.94), 0.20, 0.0, 0.35, 0.75)
+	var helmet_stripe := _mat(Color(0.10, 0.11, 0.14), 0.28, 0.1, 0.3, 0.6)
 	var bib := _cloth(bib_color, 0.68, 0.3, 0.18)
-	var boot_shell := _mat(Color(0.13, 0.14, 0.17), 0.38, 0.0, 0.25, 0.45)
-	var boot_cuff := _mat(Color(0.79, 0.82, 0.87), 0.30, 0.0, 0.3, 0.6)
+	var boot_shell := _mat(Color(0.10, 0.11, 0.14), 0.34, 0.05, 0.25, 0.5)
+	var boot_cuff := _mat(Color(0.82, 0.85, 0.90), 0.28, 0.0, 0.3, 0.65)
 	var ski_mat := _mat(Color(1.0, 1.0, 1.0), 0.22, 0.25, 0.3, 0.6)
 	ski_mat.vertex_color_use_as_albedo = true
 	var metal := _mat(Color(0.60, 0.64, 0.70), 0.25, 0.85, 0.35, 0.3)
-	var lens := _mat(Color(0.05, 0.13, 0.26), 0.05, 0.85, 0.5, 0.9)
+	var lens := _mat(Color(0.07, 0.18, 0.36), 0.04, 0.90, 0.5, 0.95)
 	var skin := _mat(Color(0.80, 0.60, 0.47), 0.78, 0.0, 0.15)
 	var accent := _cloth(accent_color, 0.55, 0.35, 0.28)
+	var stripe_white := Color(0.90, 0.925, 0.96)
 
 	# ----- skis, bindings, boots
 	_skis_root = Node3D.new()
@@ -78,20 +82,21 @@ func _build() -> void:
 	var knee_pad := _cloth(Color(0.05, 0.06, 0.10), 0.62, 0.5, 0.2)
 	for side in [-1.0, 1.0]:
 		var x: float = 0.145 * side
-		var thigh := _part(body, "Thigh", _limb(0.093, 0.069, 0.50), pants, Vector3(x, -0.26, 0.07))
+		var thigh := _part(body, "Thigh", _limb_panel(0.093, 0.069, 0.50, pants_color, stripe_white, side), pants_panel, Vector3(x, -0.26, 0.07))
 		thigh.rotation.x = -0.46
-		var shin := _part(body, "Shin", _limb(0.069, 0.053, 0.45), pants, Vector3(x, -0.585, 0.085))
+		var shin := _part(body, "Shin", _limb_panel(0.069, 0.053, 0.45, pants_color, stripe_white, side), pants_panel, Vector3(x, -0.585, 0.085))
 		shin.rotation.x = 0.49
-		var knee := _part(body, "KneePad", _sphere(0.080), knee_pad, Vector3(x, -0.44, 0.156))
-		knee.scale = Vector3(1.0, 1.16, 0.74)
+		var knee := _part(body, "KneePad", _sphere(0.076), knee_pad, Vector3(x, -0.44, 0.162))
+		knee.scale = Vector3(1.0, 1.18, 0.64)
 		_legs.append({
 			"side": side, "thigh": thigh, "shin": shin, "knee": knee,
 			"thigh_pos": thigh.position, "shin_pos": shin.position, "knee_pos": knee.position,
 		})
 
 	# ----- hips
-	var hips := _part(body, "Hips", _capsule(0.135, 0.34), pants, Vector3(0.0, -0.06, 0.02))
+	var hips := _part(body, "Hips", _capsule(0.135, 0.34), pants, Vector3(0.0, -0.075, 0.015))
 	hips.rotation.z = PI * 0.5
+	hips.scale = Vector3(1.0, 1.0, 0.74)
 
 	# ----- torso group: pivots at the hips
 	var torso := Node3D.new()
@@ -101,10 +106,13 @@ func _build() -> void:
 	body.add_child(torso)
 	_torso_group = torso
 
-	_part(torso, "Torso", _make_torso_mesh(), jacket, Vector3.ZERO)
+	_part(torso, "Torso", _make_torso_mesh(), jacket_torso, Vector3.ZERO)
+	# Jacket hem overlapping the waistband so the suit reads as one piece.
+	var hem := _part(torso, "JacketHem", _cylinder(0.158, 0.172, 0.12), jacket, Vector3(0.0, -0.045, 0.005))
+	hem.scale = Vector3(1.0, 1.0, 0.84)
 	for side in [-1.0, 1.0]:
-		var shoulder := _part(torso, "Shoulder", _sphere(0.094), jacket, Vector3(0.192 * side, 0.578, 0.0))
-		shoulder.scale = Vector3(1.06, 0.90, 0.98)
+		var shoulder := _part(torso, "Shoulder", _sphere(0.088), jacket, Vector3(0.186 * side, 0.560, 0.0))
+		shoulder.scale = Vector3(1.0, 0.82, 0.94)
 	_part(torso, "Collar", _cylinder(0.080, 0.098, 0.11), jacket_dark, Vector3(0.0, 0.72, 0.02))
 	var zip := _part(torso, "Zipper", _box(0.014, 0.24, 0.010), accent, Vector3(0.0, 0.565, 0.126))
 	zip.rotation.x = -0.08
@@ -143,43 +151,49 @@ func _build() -> void:
 		forearm.rotation.x = -0.58
 		forearm.rotation.z = 0.05 * side
 		_part(torso, "Cuff", _cylinder(0.055, 0.057, 0.07), white_cloth, Vector3(0.262 * side, 0.176, 0.334))
-		var glove := _part(torso, "Glove", _sphere(0.064), dark, Vector3(0.265 * side, 0.128, 0.356))
-		glove.scale = Vector3(0.9, 1.0, 1.1)
+		var glove := _part(torso, "Glove", _sphere(0.059), dark, Vector3(0.265 * side, 0.128, 0.356))
+		glove.scale = Vector3(0.88, 0.95, 1.15)
 
 	# ----- head group: pivots at the neck so it can stay level and look ahead
-	_part(torso, "Neck", _cylinder(0.068, 0.078, 0.13), skin, Vector3(0.0, 0.78, 0.035))
+	_part(torso, "Neck", _cylinder(0.064, 0.076, 0.13), dark, Vector3(0.0, 0.775, 0.030))
 	var hp := Vector3(0.0, 0.80, 0.035)
 	_head_group = Node3D.new()
 	_head_group.name = "HeadGroup"
 	_head_group.position = hp
 	torso.add_child(_head_group)
-	_part(_head_group, "Head", _sphere(0.128), skin, Vector3(0.0, 0.90, 0.055) - hp)
-	var gaiter := _part(_head_group, "Gaiter", _sphere(0.140), dark, Vector3(0.0, 0.828, 0.055) - hp)
-	gaiter.scale = Vector3(1.0, 0.86, 0.98)
-	_part(_head_group, "Helmet", _sphere(0.162), helmet_white, Vector3(0.0, 0.93, 0.035) - hp)
+	var head := _part(_head_group, "Head", _sphere(0.120), skin, Vector3(0.0, 0.895, 0.050) - hp)
+	head.scale = Vector3(0.94, 1.0, 1.02)
+	# Neck gaiter pulled up over the chin, leaving a strip of skin at the nose.
+	var gaiter := _part(_head_group, "Gaiter", _sphere(0.126), dark, Vector3(0.0, 0.802, 0.052) - hp)
+	gaiter.scale = Vector3(0.95, 0.58, 0.98)
+	# Aerodynamic race helmet: shell stretched front-to-back, lower at the nape.
+	var helmet := _part(_head_group, "Helmet", _sphere(0.162), helmet_white, Vector3(0.0, 0.938, 0.030) - hp)
+	helmet.scale = Vector3(0.94, 1.00, 1.09)
 	# Flush vent slits, soft ear pads and a thin dark stripe over the helmet.
 	for side in [-1.0, 1.0]:
-		_part(_head_group, "Vent", _box(0.016, 0.010, 0.10), dark, Vector3(0.048 * side, 1.066, 0.03) - hp)
-		var ear_pad := _part(_head_group, "EarPad", _sphere(0.058), helmet_stripe, Vector3(0.140 * side, 0.905, 0.040) - hp)
-		ear_pad.scale = Vector3(0.55, 1.25, 1.05)
+		_part(_head_group, "Vent", _box(0.014, 0.012, 0.105), dark, Vector3(0.044 * side, 1.090, 0.03) - hp)
+		var ear_pad := _part(_head_group, "EarPad", _sphere(0.056), helmet_stripe, Vector3(0.138 * side, 0.905, 0.035) - hp)
+		ear_pad.scale = Vector3(0.52, 1.22, 1.02)
 	var strap := TorusMesh.new()
 	strap.inner_radius = 0.150
-	strap.outer_radius = 0.172
-	strap.rings = 20
+	strap.outer_radius = 0.170
+	strap.rings = 24
 	strap.ring_segments = 8
-	_part(_head_group, "GoggleStrap", strap, dark, Vector3(0.0, 0.93, 0.035) - hp)
+	var strap_node := _part(_head_group, "GoggleStrap", strap, dark, Vector3(0.0, 0.928, 0.030) - hp)
+	strap_node.scale = Vector3(0.97, 1.0, 1.14)
 	var stripe_mesh := TorusMesh.new()
-	stripe_mesh.inner_radius = 0.160
-	stripe_mesh.outer_radius = 0.168
-	stripe_mesh.rings = 24
+	stripe_mesh.inner_radius = 0.158
+	stripe_mesh.outer_radius = 0.166
+	stripe_mesh.rings = 28
 	stripe_mesh.ring_segments = 6
-	var stripe := _part(_head_group, "HelmetStripe", stripe_mesh, helmet_stripe, Vector3(0.0, 0.93, 0.035) - hp)
+	var stripe := _part(_head_group, "HelmetStripe", stripe_mesh, helmet_stripe, Vector3(0.0, 0.936, 0.030) - hp)
 	stripe.rotation.x = PI * 0.5
-	# Wraparound goggles: a curved white frame with a glossy dark lens shell.
-	var frame := _part(_head_group, "GoggleFrame", _sphere(0.150), helmet_white, Vector3(0.0, 0.922, 0.105) - hp)
-	frame.scale = Vector3(0.92, 0.47, 0.63)
-	var goggles := _part(_head_group, "Goggles", _sphere(0.150), lens, Vector3(0.0, 0.922, 0.114) - hp)
-	goggles.scale = Vector3(0.84, 0.39, 0.61)
+	# Wraparound mirrored goggles: white frame with a glossy dark lens shell that
+	# sits proud of the helmet brow so the full lens band reads from the front.
+	var frame := _part(_head_group, "GoggleFrame", _sphere(0.150), helmet_white, Vector3(0.0, 0.926, 0.128) - hp)
+	frame.scale = Vector3(0.96, 0.49, 0.68)
+	var goggles := _part(_head_group, "Goggles", _sphere(0.150), lens, Vector3(0.0, 0.926, 0.138) - hp)
+	goggles.scale = Vector3(0.88, 0.41, 0.66)
 	goggles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# ----- ski poles tucked under the arms, trailing behind the hips
@@ -257,56 +271,165 @@ func _limb(r_top: float, r_bottom: float, length: float) -> ArrayMesh:
 	st.generate_normals()
 	return st.commit()
 
+func _torso_panel_color(a: float, y: float) -> Color:
+	# Colour-blocked race suit: red body, navy side panels under the arms, a
+	# white chest band and white shoulder yoke.
+	var navy := Color(0.052, 0.064, 0.110)
+	var white := Color(0.90, 0.925, 0.96)
+	var side := absf(cos(a))
+	var front := sin(a)
+	if y >= 0.585:
+		return white
+	if y >= 0.425 and y <= 0.515 and (side > 0.78 or front > 0.15):
+		return white
+	if side > 0.78:
+		return navy
+	return suit_color
+
+func _torso_vert(st: SurfaceTool, p: Vector3, n: Vector3, col: Color, uv: Vector2) -> void:
+	st.set_color(col)
+	st.set_normal(n)
+	st.set_uv(uv)
+	st.add_vertex(p)
+
 func _make_torso_mesh() -> ArrayMesh:
+	# Built face-by-face from a lofted grid with analytic smooth normals, so the
+	# colour-blocked panels have crisp seams while the shading stays smooth.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# y, half-width, half-depth: tapered waist to broad chest and shoulders.
 	var rings := [
 		[0.00, 0.150, 0.102],
-		[0.10, 0.146, 0.098],
-		[0.28, 0.180, 0.118],
-		[0.46, 0.214, 0.132],
-		[0.60, 0.228, 0.122],
+		[0.12, 0.148, 0.099],
+		[0.26, 0.176, 0.116],
+		[0.38, 0.200, 0.128],
+		[0.44, 0.211, 0.131],
+		[0.50, 0.217, 0.130],
+		[0.58, 0.224, 0.124],
+		[0.64, 0.214, 0.117],
 		[0.70, 0.184, 0.102],
 		[0.755, 0.098, 0.078],
 	]
-	var segs := 16
-	for ri in range(rings.size()):
+	var segs := 20
+	var rc := rings.size()
+	var pos: Array = []
+	var nrm: Array = []
+	for ri in range(rc):
 		var ry: float = rings[ri][0]
 		var rx: float = rings[ri][1]
 		var rz: float = rings[ri][2]
+		var prow: Array = []
 		for s in range(segs):
 			var a := TAU * float(s) / float(segs)
-			st.set_uv(Vector2(float(s) / float(segs) * 2.0, ry / 0.755))
-			st.add_vertex(Vector3(cos(a) * rx, ry, sin(a) * rz))
-	for ri in range(rings.size() - 1):
+			prow.append(Vector3(cos(a) * rx, ry, sin(a) * rz))
+		pos.append(prow)
+		var r_prev: int = maxi(ri - 1, 0)
+		var r_next: int = mini(ri + 1, rc - 1)
+		var dy := maxf(float(rings[r_next][0]) - float(rings[r_prev][0]), 0.0001)
+		var drx := (float(rings[r_next][1]) - float(rings[r_prev][1])) / dy
+		var drz := (float(rings[r_next][2]) - float(rings[r_prev][2])) / dy
+		var nrow: Array = []
+		for s in range(segs):
+			var a := TAU * float(s) / float(segs)
+			var ta := Vector3(-sin(a) * rx, 0.0, cos(a) * rz)
+			var ty := Vector3(cos(a) * drx, 1.0, sin(a) * drz)
+			var n := ta.cross(ty)
+			if n.dot(Vector3(cos(a), 0.0, sin(a))) < 0.0:
+				n = -n
+			nrow.append(n.normalized())
+		nrm.append(nrow)
+	var navy_lin := Color(0.052, 0.064, 0.110).srgb_to_linear()
+	var white_lin := Color(0.90, 0.925, 0.96).srgb_to_linear()
+	for ri in range(rc - 1):
+		var y0: float = rings[ri][0]
+		var y1: float = rings[ri + 1][0]
+		var y_mid := (y0 + y1) * 0.5
 		for s in range(segs):
 			var n := (s + 1) % segs
-			var a := ri * segs + s
-			var b := ri * segs + n
-			var c := (ri + 1) * segs + s
-			var d := (ri + 1) * segs + n
+			var a_mid := TAU * (float(s) + 0.5) / float(segs)
+			var col := _torso_panel_color(a_mid, y_mid).srgb_to_linear()
+			var uv00 := Vector2(float(s) / float(segs) * 2.0, y0 / 0.755)
+			var uv01 := Vector2(float(s + 1) / float(segs) * 2.0, y0 / 0.755)
+			var uv10 := Vector2(float(s) / float(segs) * 2.0, y1 / 0.755)
+			var uv11 := Vector2(float(s + 1) / float(segs) * 2.0, y1 / 0.755)
+			_torso_vert(st, pos[ri][s], nrm[ri][s], col, uv00)
+			_torso_vert(st, pos[ri][n], nrm[ri][n], col, uv01)
+			_torso_vert(st, pos[ri + 1][s], nrm[ri + 1][s], col, uv10)
+			_torso_vert(st, pos[ri][n], nrm[ri][n], col, uv01)
+			_torso_vert(st, pos[ri + 1][n], nrm[ri + 1][n], col, uv11)
+			_torso_vert(st, pos[ri + 1][s], nrm[ri + 1][s], col, uv10)
+	# Bottom and top caps.
+	var top_y: float = rings[rc - 1][0]
+	for s in range(segs):
+		var n := (s + 1) % segs
+		_torso_vert(st, Vector3.ZERO, Vector3.DOWN, navy_lin, Vector2(0.5, 0.0))
+		_torso_vert(st, pos[0][n], nrm[0][n], navy_lin, Vector2(float(s + 1) / float(segs) * 2.0, 0.0))
+		_torso_vert(st, pos[0][s], nrm[0][s], navy_lin, Vector2(float(s) / float(segs) * 2.0, 0.0))
+		_torso_vert(st, Vector3(0.0, top_y, 0.0), Vector3.UP, white_lin, Vector2(0.5, 1.0))
+		_torso_vert(st, pos[rc - 1][s], nrm[rc - 1][s], white_lin, Vector2(float(s) / float(segs) * 2.0, 1.0))
+		_torso_vert(st, pos[rc - 1][n], nrm[rc - 1][n], white_lin, Vector2(float(s + 1) / float(segs) * 2.0, 1.0))
+	return st.commit()
+
+func _limb_panel(r_top: float, r_bottom: float, length: float, base_color: Color, stripe_color: Color, side: float) -> ArrayMesh:
+	# Lofted racing pants limb with a contrast stripe down the outer side.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 14
+	var cap := 3
+	var y_bot := -length * 0.5 + r_bottom
+	var y_top := length * 0.5 - r_top
+	var rings: Array = []
+	for i in range(cap - 1, 0, -1):
+		var a := (PI * 0.5) * float(i) / float(cap)
+		rings.append([y_bot - r_bottom * sin(a), r_bottom * cos(a)])
+	for i in range(5):
+		var t := float(i) / 4.0
+		rings.append([lerpf(y_bot, y_top, t), lerpf(r_bottom, r_top, t) * (1.0 + 0.04 * sin(t * PI))])
+	for i in range(1, cap):
+		var a := (PI * 0.5) * float(i) / float(cap)
+		rings.append([y_top + r_top * sin(a), r_top * cos(a)])
+	for ri in range(rings.size()):
+		var ry: float = rings[ri][0]
+		var rr: float = rings[ri][1]
+		for s in range(segs + 1):
+			var a := TAU * float(s) / float(segs)
+			var outward := cos(a) * side
+			if outward > 0.72:
+				st.set_color(stripe_color.srgb_to_linear())
+			else:
+				st.set_color(base_color.srgb_to_linear())
+			st.set_uv(Vector2(float(s) / float(segs), (ry + length * 0.5) / length))
+			st.add_vertex(Vector3(cos(a) * rr, ry, sin(a) * rr))
+	var stride := segs + 1
+	for ri in range(rings.size() - 1):
+		for s in range(segs):
+			var a := ri * stride + s
+			var b := a + 1
+			var c := (ri + 1) * stride + s
+			var d := c + 1
 			st.add_index(a)
 			st.add_index(b)
 			st.add_index(c)
 			st.add_index(b)
 			st.add_index(d)
 			st.add_index(c)
-	var top_ring := (rings.size() - 1) * segs
-	var bottom_center := rings.size() * segs
+	var base := rings.size() * stride
+	var bot_center := base
+	st.set_color(base_color.srgb_to_linear())
 	st.set_uv(Vector2(0.5, 0.0))
-	st.add_vertex(Vector3(0.0, rings[0][0], 0.0))
-	var top_center := bottom_center + 1
+	st.add_vertex(Vector3(0.0, -length * 0.5, 0.0))
+	var top_center := base + 1
+	st.set_color(base_color.srgb_to_linear())
 	st.set_uv(Vector2(0.5, 1.0))
-	st.add_vertex(Vector3(0.0, rings[rings.size() - 1][0], 0.0))
+	st.add_vertex(Vector3(0.0, length * 0.5, 0.0))
+	var top_ring := (rings.size() - 1) * stride
 	for s in range(segs):
-		var n := (s + 1) % segs
-		st.add_index(bottom_center)
-		st.add_index(n)
+		st.add_index(bot_center)
+		st.add_index(s + 1)
 		st.add_index(s)
 		st.add_index(top_center)
 		st.add_index(top_ring + s)
-		st.add_index(top_ring + n)
+		st.add_index(top_ring + s + 1)
 	st.generate_normals()
 	return st.commit()
 
@@ -578,6 +701,12 @@ func _cloth(color: Color, roughness: float, normal_scale: float = 0.5, rim: floa
 	m.normal_texture = _fabric_normal_tex()
 	m.normal_scale = normal_scale * 0.72
 	m.uv1_scale = Vector3(3.5, 3.5, 3.5)
+	return m
+
+func _cloth_vc(roughness: float, normal_scale: float = 0.5, rim: float = 0.25) -> StandardMaterial3D:
+	# Cloth whose colour comes from vertex colours (suit panels, leg stripes).
+	var m := _cloth(Color(1.0, 1.0, 1.0), roughness, normal_scale, rim)
+	m.vertex_color_use_as_albedo = true
 	return m
 
 func _box(x: float, y: float, z: float) -> BoxMesh:
