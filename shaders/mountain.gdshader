@@ -1,14 +1,11 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled;
+render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
 
-uniform vec3 rock_color : source_color = vec3(0.30, 0.31, 0.40);
-uniform vec3 rock_dark : source_color = vec3(0.11, 0.13, 0.21);
-uniform vec3 rock_warm : source_color = vec3(0.36, 0.30, 0.27);
-uniform vec3 snow_color : source_color = vec3(0.97, 0.98, 1.0);
-uniform vec3 snow_shade : source_color = vec3(0.50, 0.64, 0.88);
-uniform vec3 haze_color : source_color = vec3(0.72, 0.83, 0.96);
-uniform vec3 sun_color : source_color = vec3(1.0, 0.93, 0.82);
-uniform vec3 sun_dir = vec3(0.25, 0.55, -0.8);
+uniform vec3 rock_color : source_color = vec3(0.20, 0.19, 0.22);
+uniform vec3 rock_dark : source_color = vec3(0.045, 0.05, 0.085);
+uniform vec3 rock_warm : source_color = vec3(0.31, 0.24, 0.19);
+uniform vec3 snow_color : source_color = vec3(0.93, 0.955, 0.995);
+uniform vec3 snow_shade : source_color = vec3(0.61, 0.73, 0.92);
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -47,35 +44,34 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 p = world_pos.xz * 0.0075 + world_pos.y * 0.006;
+	vec2 p = world_pos.xz * 0.0105 + world_pos.y * 0.0052;
 	float n = fbm2(p);
-	float ridges = fbm2(p * 2.9 + vec2(3.1, 7.7));
-	float strata = fbm2(vec2(p.x * 1.3 + p.y * 2.4, world_pos.y * 0.06 + p.y * 2.0));
+	float fine = fbm2(p * 4.3 + vec2(5.2, 1.8));
+	float strata = fbm2(vec2(p.x * 1.3 + p.y * 2.4, world_pos.y * 0.09 + p.y * 2.0));
 
-	// Snow clings to high ground and gentler faces; steep flanks expose the
-	// dark rock strata underneath.
 	float slope = clamp(world_normal.y, 0.0, 1.0);
-	float ndl = clamp(dot(world_normal, normalize(sun_dir)), 0.0, 1.0);
-	float snow = snow_baked + (n - 0.5) * 0.38 + (ridges - 0.5) * 0.24;
-	float snow_slope = smoothstep(0.40, 0.72, slope + (n - 0.5) * 0.24);
-	snow = smoothstep(0.32, 0.60, snow) * snow_slope;
 
-	// Rock: layered, striated and broken up by ridges and shadows.
-	vec3 rock = mix(rock_dark, rock_color, 0.14 + 0.86 * max(ndl, 0.10));
-	rock = mix(rock, rock_warm, smoothstep(0.55, 0.86, strata) * 0.32);
-	float band = 0.5 + 0.5 * sin(world_pos.y * 0.40 + strata * 6.5 + p.x * 12.0);
-	rock *= (0.74 + 0.44 * ridges) * (0.82 + 0.32 * strata) * (0.84 + 0.30 * band) * (0.80 + 0.36 * n);
+	// Snow blankets gentle high faces and clings in gullies; steep flanks
+	// and wind-scoured ribs expose dark rock strata underneath.
+	float snow_field = snow_baked + (n - 0.5) * 0.62 + (fine - 0.5) * 0.34;
+	float snow_slope = smoothstep(0.55, 0.80, slope + (n - 0.5) * 0.36 + (strata - 0.5) * 0.16);
+	float snow = smoothstep(0.35, 0.58, snow_field) * snow_slope;
+	// Wind-scoured ribs tear dark rock streaks through the snowfields.
+	snow *= 1.0 - smoothstep(0.60, 0.84, fine) * 0.50 * smoothstep(0.88, 0.60, slope);
 
-	// Snow: bright sunlit faces, cool blue shadowed faces.
-	float lit = smoothstep(0.08, 0.78, ndl);
-	vec3 snowc = mix(snow_shade, snow_color * sun_color, lit);
-	snowc *= 0.94 + 0.10 * n;
+	// Layered alpine rock with warm strata bands and dark crevices.
+	vec3 rock = mix(rock_dark, rock_color, 0.10 + 0.90 * strata);
+	rock = mix(rock, rock_warm, smoothstep(0.55, 0.86, n) * 0.36);
+	float band = 0.5 + 0.5 * sin(world_pos.y * 0.42 + strata * 7.0 + p.x * 9.0);
+	rock *= (0.55 + 0.70 * fine) * (0.72 + 0.52 * strata) * (0.78 + 0.40 * band);
+	rock *= 0.64 + 0.36 * slope;
 
-	vec3 col = mix(rock, snowc, snow);
-	// Aerial perspective: distant ridges melt into the valley haze, and the
-	// lowest slopes carry an extra veil of valley mist.
-	float dist = distance(world_pos, CAMERA_POSITION_WORLD);
-	float haze = smoothstep(520.0, 1750.0, dist) * 0.70;
-	haze += (1.0 - smoothstep(-250.0, 180.0, world_pos.y)) * 0.16;
-	ALBEDO = mix(col, haze_color, clamp(haze, 0.0, 0.90));
+	// Clean snow with faint blue depth in the lee of ridges.
+	vec3 snowc = mix(snow_shade, snow_color, smoothstep(0.28, 0.88, slope + (fine - 0.5) * 0.30));
+	snowc *= 0.93 + 0.11 * fine;
+
+	ALBEDO = mix(rock, snowc, snow);
+	ROUGHNESS = mix(0.90, 0.68, snow);
+	SPECULAR = mix(0.20, 0.42, snow);
+	AO = mix(0.62, 1.0, smoothstep(0.50, 0.88, slope));
 }

@@ -44,6 +44,14 @@ static func terrain_height(x: float, z: float) -> float:
 		h += 0.15 * noise(x * 3.1, z * 3.1) * smoothstep(0.0, 8.0, outside)
 		# Wind-blown powder drifts just off the groomed piste.
 		h += 0.45 * noise(x * 0.9 + 3.1, z * 0.9) * smoothstep(0.0, 10.0, outside)
+		# Sculpted pillow drifts and wind-carved ridges on the open banks. These
+		# fade in past the piste edge so the race corridor stays unchanged.
+		var bank := smoothstep(1.8, 15.0, outside)
+		var dunes := sin(x * 0.47 + z * 0.21 + 1.3 * noise(x * 0.16, z * 0.16) + 2.1)
+		dunes += 0.55 * sin(x * 0.83 - z * 0.29 + 1.8 * noise(x * 0.22 + 4.0, z * 0.22))
+		dunes += 0.35 * sin(x * 0.29 + z * 0.61 + 1.1 * noise(x * 0.12 + 7.0, z * 0.12))
+		h += 0.72 * dunes * bank
+		h += 0.28 * noise(x * 1.35 + 5.3, z * 1.35) * smoothstep(0.8, 7.0, outside)
 	else:
 		h += 0.004 * (dx * dx - hw * hw)
 	# The groomed corridor is machine-smoothed; keep most of the lumpy

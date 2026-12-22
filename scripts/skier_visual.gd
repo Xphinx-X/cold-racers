@@ -35,25 +35,25 @@ func _ready() -> void:
 	_build()
 
 func _build() -> void:
-	var pants_color := Color(0.105, 0.125, 0.205)
-	var pants := _cloth(pants_color, 0.84, 0.5, 0.18)
-	var pants_panel := _cloth_vc(0.84, 0.5, 0.18)
-	var jacket := _cloth(suit_color, 0.58, 0.42, 0.34)
-	var jacket_torso := _cloth_vc(0.58, 0.42, 0.34)
-	var jacket_dark := _cloth(suit_color.darkened(0.22), 0.62, 0.42, 0.28)
-	var dark := _cloth(Color(0.045, 0.045, 0.06), 0.58, 0.42, 0.2)
-	var white_cloth := _cloth(Color(0.90, 0.93, 0.97), 0.5, 0.3, 0.28)
-	var helmet_white := _mat(Color(0.86, 0.895, 0.94), 0.20, 0.0, 0.35, 0.75)
-	var helmet_stripe := _mat(Color(0.10, 0.11, 0.14), 0.28, 0.1, 0.3, 0.6)
-	var bib := _cloth(bib_color, 0.68, 0.3, 0.18)
-	var boot_shell := _mat(Color(0.10, 0.11, 0.14), 0.34, 0.05, 0.25, 0.5)
-	var boot_cuff := _mat(Color(0.82, 0.85, 0.90), 0.28, 0.0, 0.3, 0.65)
-	var ski_mat := _mat(Color(1.0, 1.0, 1.0), 0.22, 0.25, 0.3, 0.6)
+	var pants_color := Color(0.072, 0.082, 0.118)
+	var pants := _cloth(pants_color, 0.72, 0.22, 0.10)
+	var pants_panel := _cloth_vc(0.72, 0.22, 0.10)
+	var jacket := _cloth(suit_color, 0.50, 0.18, 0.14)
+	var jacket_torso := _cloth_vc(0.50, 0.18, 0.14)
+	var jacket_dark := _cloth(suit_color.darkened(0.24), 0.54, 0.18, 0.10)
+	var dark := _cloth(Color(0.040, 0.042, 0.055), 0.55, 0.20, 0.10)
+	var white_cloth := _cloth(Color(0.91, 0.94, 0.975), 0.46, 0.16, 0.10)
+	var helmet_white := _mat(Color(0.88, 0.91, 0.95), 0.20, 0.0, 0.30, 0.72)
+	var helmet_stripe := _mat(Color(0.09, 0.10, 0.13), 0.28, 0.1, 0.25, 0.55)
+	var bib := _cloth(bib_color, 0.62, 0.14, 0.08)
+	var boot_shell := _mat(Color(0.085, 0.095, 0.125), 0.30, 0.08, 0.22, 0.55)
+	var boot_cuff := _mat(Color(0.78, 0.82, 0.88), 0.26, 0.08, 0.25, 0.6)
+	var ski_mat := _mat(Color(1.0, 1.0, 1.0), 0.20, 0.25, 0.28, 0.65)
 	ski_mat.vertex_color_use_as_albedo = true
-	var metal := _mat(Color(0.60, 0.64, 0.70), 0.25, 0.85, 0.35, 0.3)
-	var lens := _mat(Color(0.07, 0.18, 0.36), 0.04, 0.90, 0.5, 0.95)
-	var skin := _mat(Color(0.80, 0.60, 0.47), 0.78, 0.0, 0.15)
-	var accent := _cloth(accent_color, 0.55, 0.35, 0.28)
+	var metal := _mat(Color(0.62, 0.66, 0.72), 0.24, 0.88, 0.30, 0.3)
+	var lens := _mat(Color(0.14, 0.32, 0.56), 0.05, 0.88, 0.60, 0.95)
+	var skin := _mat(Color(0.80, 0.59, 0.46), 0.76, 0.0, 0.12)
+	var accent := _cloth(accent_color, 0.52, 0.18, 0.12)
 	var stripe_white := Color(0.90, 0.925, 0.96)
 
 	# ----- skis, bindings, boots
@@ -69,34 +69,34 @@ func _build() -> void:
 		_part(_skis_root, "ToePiece", _box(0.082, 0.042, 0.11), boot_shell, Vector3(x, FEET_Y + 0.050, 0.195))
 		_part(_skis_root, "HeelPiece", _box(0.082, 0.052, 0.10), boot_shell, Vector3(x, FEET_Y + 0.055, -0.155))
 		_part(_skis_root, "Sole", _box(0.126, 0.022, 0.40), dark, Vector3(x, FEET_Y + 0.017, 0.055))
-		# Shaped boot shell: dark lower, white cuff, metal buckles.
+		# Shaped boot shell: dark lower, slim pale cuff, metal buckles.
 		_part(body, "Boot", boot_mesh, boot_shell, Vector3(x, FEET_Y, 0.0))
-		_part(body, "BootCuff", _cylinder(0.074, 0.082, 0.17), boot_cuff, Vector3(x, FEET_Y + 0.238, 0.0))
-		_part(body, "CuffStrap", _cylinder(0.078, 0.081, 0.022), boot_shell, Vector3(x, FEET_Y + 0.252, 0.0))
-		_part(body, "Buckle", _box(0.132, 0.020, 0.024), metal, Vector3(x, FEET_Y + 0.128, 0.135))
-		_part(body, "BuckleTop", _box(0.174, 0.018, 0.024), metal, Vector3(x, FEET_Y + 0.268, 0.064))
+		_part(body, "BootCuff", _cylinder(0.066, 0.076, 0.155), boot_cuff, Vector3(x, FEET_Y + 0.222, 0.0))
+		_part(body, "CuffStrap", _cylinder(0.070, 0.074, 0.020), boot_shell, Vector3(x, FEET_Y + 0.246, 0.0))
+		_part(body, "Buckle", _box(0.128, 0.016, 0.022), metal, Vector3(x, FEET_Y + 0.126, 0.132))
+		_part(body, "BuckleTop", _box(0.152, 0.014, 0.020), metal, Vector3(x, FEET_Y + 0.256, 0.058))
 
 	# ----- legs: tapered racing pants bent at the knees, tracked for
 	# inside-knee drive. Shaped limbs instead of uniform capsules read as an
 	# athletic silhouette rather than stacked tubes.
 	var knee_pad := _cloth(Color(0.05, 0.06, 0.10), 0.62, 0.5, 0.2)
 	for side in [-1.0, 1.0]:
-		var x: float = 0.145 * side
-		var thigh := _part(body, "Thigh", _limb_panel(0.093, 0.069, 0.50, pants_color, stripe_white, side), pants_panel, Vector3(x, -0.26, 0.07))
+		var x: float = 0.142 * side
+		var thigh := _part(body, "Thigh", _limb_panel(0.099, 0.072, 0.50, pants_color, stripe_white, side), pants_panel, Vector3(x, -0.26, 0.065))
 		thigh.rotation.x = -0.46
-		var shin := _part(body, "Shin", _limb_panel(0.069, 0.053, 0.45, pants_color, stripe_white, side), pants_panel, Vector3(x, -0.585, 0.085))
+		var shin := _part(body, "Shin", _limb_panel(0.072, 0.054, 0.46, pants_color, stripe_white, side), pants_panel, Vector3(x, -0.585, 0.082))
 		shin.rotation.x = 0.49
-		var knee := _part(body, "KneePad", _sphere(0.076), knee_pad, Vector3(x, -0.44, 0.162))
-		knee.scale = Vector3(1.0, 1.18, 0.64)
+		var knee := _part(body, "KneePad", _sphere(0.077), knee_pad, Vector3(x, -0.44, 0.160))
+		knee.scale = Vector3(1.0, 1.16, 0.62)
 		_legs.append({
 			"side": side, "thigh": thigh, "shin": shin, "knee": knee,
 			"thigh_pos": thigh.position, "shin_pos": shin.position, "knee_pos": knee.position,
 		})
 
 	# ----- hips
-	var hips := _part(body, "Hips", _capsule(0.135, 0.34), pants, Vector3(0.0, -0.075, 0.015))
+	var hips := _part(body, "Hips", _capsule(0.118, 0.30), pants, Vector3(0.0, -0.068, 0.012))
 	hips.rotation.z = PI * 0.5
-	hips.scale = Vector3(1.0, 1.0, 0.74)
+	hips.scale = Vector3(1.0, 1.0, 0.78)
 
 	# ----- torso group: pivots at the hips
 	var torso := Node3D.new()
@@ -108,13 +108,13 @@ func _build() -> void:
 
 	_part(torso, "Torso", _make_torso_mesh(), jacket_torso, Vector3.ZERO)
 	# Jacket hem overlapping the waistband so the suit reads as one piece.
-	var hem := _part(torso, "JacketHem", _cylinder(0.158, 0.172, 0.12), jacket, Vector3(0.0, -0.045, 0.005))
-	hem.scale = Vector3(1.0, 1.0, 0.84)
+	var hem := _part(torso, "JacketHem", _cylinder(0.148, 0.160, 0.13), jacket, Vector3(0.0, -0.050, 0.005))
+	hem.scale = Vector3(1.0, 1.0, 0.82)
 	for side in [-1.0, 1.0]:
-		var shoulder := _part(torso, "Shoulder", _sphere(0.088), jacket, Vector3(0.186 * side, 0.560, 0.0))
-		shoulder.scale = Vector3(1.0, 0.82, 0.94)
-	_part(torso, "Collar", _cylinder(0.080, 0.098, 0.11), jacket_dark, Vector3(0.0, 0.72, 0.02))
-	var zip := _part(torso, "Zipper", _box(0.014, 0.24, 0.010), accent, Vector3(0.0, 0.565, 0.126))
+		var shoulder := _part(torso, "Shoulder", _sphere(0.070), jacket, Vector3(0.183 * side, 0.550, 0.006))
+		shoulder.scale = Vector3(0.95, 0.86, 0.92)
+	_part(torso, "Collar", _cylinder(0.074, 0.092, 0.10), jacket_dark, Vector3(0.0, 0.72, 0.022))
+	var zip := _part(torso, "Zipper", _box(0.013, 0.25, 0.010), accent, Vector3(0.0, 0.575, 0.121))
 	zip.rotation.x = -0.08
 
 	# Race bib on the back with skier number.
@@ -134,25 +134,25 @@ func _build() -> void:
 
 	# ----- arms tucked close to the body, hands together in front holding poles
 	for side in [-1.0, 1.0]:
-		var upper := _part(torso, "UpperArm", _limb(0.068, 0.057, 0.35), jacket, Vector3(0.220 * side, 0.492, 0.105))
-		upper.rotation.x = -0.74
-		upper.rotation.z = 0.14 * side
+		var upper := _part(torso, "UpperArm", _limb(0.060, 0.050, 0.34), jacket, Vector3(0.204 * side, 0.487, 0.100))
+		upper.rotation.x = -0.78
+		upper.rotation.z = 0.08 * side
 		# Racing-suit contrast bands wrapped around the sleeve.
-		var arm_axis := Basis.from_euler(Vector3(-0.74, 0.0, 0.14 * side)) * Vector3.UP
-		var band_a := _part(torso, "ArmBand", _cylinder(0.0685, 0.0710, 0.036), white_cloth, Vector3(0.220 * side, 0.492, 0.105) + arm_axis * 0.055)
-		band_a.rotation.x = -0.74
-		band_a.rotation.z = 0.14 * side
-		var band_b := _part(torso, "ArmBandLower", _cylinder(0.0665, 0.0690, 0.030), white_cloth, Vector3(0.220 * side, 0.492, 0.105) - arm_axis * 0.060)
-		band_b.rotation.x = -0.74
-		band_b.rotation.z = 0.14 * side
-		var elbow := _part(torso, "Elbow", _sphere(0.058), jacket, Vector3(0.246 * side, 0.402, 0.205))
-		elbow.scale = Vector3(1.0, 1.05, 1.0)
-		var forearm := _part(torso, "Forearm", _limb(0.057, 0.046, 0.31), jacket_dark, Vector3(0.256 * side, 0.272, 0.286))
-		forearm.rotation.x = -0.58
-		forearm.rotation.z = 0.05 * side
-		_part(torso, "Cuff", _cylinder(0.055, 0.057, 0.07), white_cloth, Vector3(0.262 * side, 0.176, 0.334))
-		var glove := _part(torso, "Glove", _sphere(0.059), dark, Vector3(0.265 * side, 0.128, 0.356))
-		glove.scale = Vector3(0.88, 0.95, 1.15)
+		var arm_axis := Basis.from_euler(Vector3(-0.78, 0.0, 0.08 * side)) * Vector3.UP
+		var band_a := _part(torso, "ArmBand", _cylinder(0.0605, 0.0630, 0.032), white_cloth, Vector3(0.204 * side, 0.487, 0.100) + arm_axis * 0.050)
+		band_a.rotation.x = -0.78
+		band_a.rotation.z = 0.08 * side
+		var band_b := _part(torso, "ArmBandLower", _cylinder(0.0585, 0.0610, 0.026), white_cloth, Vector3(0.204 * side, 0.487, 0.100) - arm_axis * 0.058)
+		band_b.rotation.x = -0.78
+		band_b.rotation.z = 0.08 * side
+		var elbow := _part(torso, "Elbow", _sphere(0.051), jacket, Vector3(0.222 * side, 0.397, 0.194))
+		elbow.scale = Vector3(1.0, 1.04, 1.0)
+		var forearm := _part(torso, "Forearm", _limb(0.050, 0.040, 0.30), jacket_dark, Vector3(0.232 * side, 0.273, 0.268))
+		forearm.rotation.x = -0.62
+		forearm.rotation.z = 0.03 * side
+		_part(torso, "Cuff", _cylinder(0.046, 0.049, 0.060), white_cloth, Vector3(0.238 * side, 0.182, 0.312))
+		var glove := _part(torso, "Glove", _sphere(0.050), dark, Vector3(0.242 * side, 0.132, 0.334))
+		glove.scale = Vector3(0.86, 0.96, 1.20)
 
 	# ----- head group: pivots at the neck so it can stay level and look ahead
 	_part(torso, "Neck", _cylinder(0.064, 0.076, 0.13), dark, Vector3(0.0, 0.775, 0.030))
@@ -161,46 +161,48 @@ func _build() -> void:
 	_head_group.name = "HeadGroup"
 	_head_group.position = hp
 	torso.add_child(_head_group)
-	var head := _part(_head_group, "Head", _sphere(0.120), skin, Vector3(0.0, 0.895, 0.050) - hp)
-	head.scale = Vector3(0.94, 1.0, 1.02)
+	var head := _part(_head_group, "Head", _sphere(0.112), skin, Vector3(0.0, 0.892, 0.048) - hp)
+	head.scale = Vector3(0.92, 0.98, 1.02)
 	# Neck gaiter pulled up over the chin, leaving a strip of skin at the nose.
-	var gaiter := _part(_head_group, "Gaiter", _sphere(0.126), dark, Vector3(0.0, 0.802, 0.052) - hp)
-	gaiter.scale = Vector3(0.95, 0.58, 0.98)
-	# Aerodynamic race helmet: shell stretched front-to-back, lower at the nape.
-	var helmet := _part(_head_group, "Helmet", _sphere(0.162), helmet_white, Vector3(0.0, 0.938, 0.030) - hp)
-	helmet.scale = Vector3(0.94, 1.00, 1.09)
+	var gaiter := _part(_head_group, "Gaiter", _sphere(0.118), dark, Vector3(0.0, 0.800, 0.050) - hp)
+	gaiter.scale = Vector3(0.95, 0.56, 0.98)
+	# Aerodynamic race helmet: snug shell stretched front-to-back with a low
+	# aero tail over the nape rather than a balloon around the head.
+	var helmet := _part(_head_group, "Helmet", _sphere(0.143), helmet_white, Vector3(0.0, 0.928, 0.028) - hp)
+	helmet.scale = Vector3(0.92, 0.99, 1.12)
+	var tail := _part(_head_group, "HelmetTail", _sphere(0.105), helmet_white, Vector3(0.0, 0.918, -0.070) - hp)
+	tail.scale = Vector3(0.72, 0.68, 0.92)
 	# Flush vent slits, soft ear pads and a thin dark stripe over the helmet.
 	for side in [-1.0, 1.0]:
-		_part(_head_group, "Vent", _box(0.014, 0.012, 0.105), dark, Vector3(0.044 * side, 1.090, 0.03) - hp)
-		var ear_pad := _part(_head_group, "EarPad", _sphere(0.056), helmet_stripe, Vector3(0.138 * side, 0.905, 0.035) - hp)
-		ear_pad.scale = Vector3(0.52, 1.22, 1.02)
+		var ear_pad := _part(_head_group, "EarPad", _sphere(0.050), helmet_stripe, Vector3(0.122 * side, 0.900, 0.032) - hp)
+		ear_pad.scale = Vector3(0.52, 1.20, 1.02)
 	var strap := TorusMesh.new()
-	strap.inner_radius = 0.150
-	strap.outer_radius = 0.170
+	strap.inner_radius = 0.128
+	strap.outer_radius = 0.146
 	strap.rings = 24
 	strap.ring_segments = 8
-	var strap_node := _part(_head_group, "GoggleStrap", strap, dark, Vector3(0.0, 0.928, 0.030) - hp)
-	strap_node.scale = Vector3(0.97, 1.0, 1.14)
+	var strap_node := _part(_head_group, "GoggleStrap", strap, dark, Vector3(0.0, 0.922, 0.028) - hp)
+	strap_node.scale = Vector3(0.95, 1.0, 1.15)
 	var stripe_mesh := TorusMesh.new()
-	stripe_mesh.inner_radius = 0.158
-	stripe_mesh.outer_radius = 0.166
+	stripe_mesh.inner_radius = 0.140
+	stripe_mesh.outer_radius = 0.147
 	stripe_mesh.rings = 28
 	stripe_mesh.ring_segments = 6
-	var stripe := _part(_head_group, "HelmetStripe", stripe_mesh, helmet_stripe, Vector3(0.0, 0.936, 0.030) - hp)
+	var stripe := _part(_head_group, "HelmetStripe", stripe_mesh, helmet_stripe, Vector3(0.0, 0.928, 0.028) - hp)
 	stripe.rotation.x = PI * 0.5
-	# Wraparound mirrored goggles: white frame with a glossy dark lens shell that
+	# Wraparound mirrored goggles: white frame with a glossy lens shell that
 	# sits proud of the helmet brow so the full lens band reads from the front.
-	var frame := _part(_head_group, "GoggleFrame", _sphere(0.150), helmet_white, Vector3(0.0, 0.926, 0.128) - hp)
-	frame.scale = Vector3(0.96, 0.49, 0.68)
-	var goggles := _part(_head_group, "Goggles", _sphere(0.150), lens, Vector3(0.0, 0.926, 0.138) - hp)
-	goggles.scale = Vector3(0.88, 0.41, 0.66)
+	var frame := _part(_head_group, "GoggleFrame", _sphere(0.136), helmet_white, Vector3(0.0, 0.916, 0.120) - hp)
+	frame.scale = Vector3(1.00, 0.46, 0.64)
+	var goggles := _part(_head_group, "Goggles", _sphere(0.133), lens, Vector3(0.0, 0.916, 0.132) - hp)
+	goggles.scale = Vector3(0.90, 0.38, 0.60)
 	goggles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# ----- ski poles tucked under the arms, trailing behind the hips
 	for side in [-1.0, 1.0]:
 		var pole_pivot := Node3D.new()
 		pole_pivot.name = "PolePivot"
-		pole_pivot.position = Vector3(0.265 * side, 0.128, 0.356)
+		pole_pivot.position = Vector3(0.242 * side, 0.132, 0.334)
 		torso.add_child(pole_pivot)
 		# Local shaft direction ~ (0, 0.57, 0.82); the torso's forward tuck
 		# turns it into a near-horizontal pole pointing back and down.
@@ -299,16 +301,16 @@ func _make_torso_mesh() -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# y, half-width, half-depth: tapered waist to broad chest and shoulders.
 	var rings := [
-		[0.00, 0.150, 0.102],
-		[0.12, 0.148, 0.099],
-		[0.26, 0.176, 0.116],
-		[0.38, 0.200, 0.128],
-		[0.44, 0.211, 0.131],
-		[0.50, 0.217, 0.130],
-		[0.58, 0.224, 0.124],
-		[0.64, 0.214, 0.117],
-		[0.70, 0.184, 0.102],
-		[0.755, 0.098, 0.078],
+		[0.00, 0.140, 0.095],
+		[0.12, 0.142, 0.096],
+		[0.26, 0.165, 0.110],
+		[0.38, 0.188, 0.122],
+		[0.45, 0.200, 0.126],
+		[0.52, 0.208, 0.124],
+		[0.58, 0.214, 0.118],
+		[0.64, 0.206, 0.110],
+		[0.70, 0.176, 0.096],
+		[0.755, 0.092, 0.074],
 	]
 	var segs := 20
 	var rc := rings.size()
@@ -374,7 +376,7 @@ func _limb_panel(r_top: float, r_bottom: float, length: float, base_color: Color
 	# Lofted racing pants limb with a contrast stripe down the outer side.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segs := 14
+	var segs := 18
 	var cap := 3
 	var y_bot := -length * 0.5 + r_bottom
 	var y_top := length * 0.5 - r_top
@@ -393,8 +395,10 @@ func _limb_panel(r_top: float, r_bottom: float, length: float, base_color: Color
 		var rr: float = rings[ri][1]
 		for s in range(segs + 1):
 			var a := TAU * float(s) / float(segs)
-			var outward := cos(a) * side
-			if outward > 0.72:
+			# Contrast stripe sweeps down the outer-rear of each leg so it
+			# reads from the chase camera and from the front-side.
+			var outward := cos(a) * side * 0.74 - sin(a) * 0.67
+			if outward > 0.80:
 				st.set_color(stripe_color.srgb_to_linear())
 			else:
 				st.set_color(base_color.srgb_to_linear())
@@ -666,7 +670,7 @@ func _fabric_albedo_tex() -> NoiseTexture2D:
 	n.fractal_type = FastNoiseLite.FRACTAL_FBM
 	n.fractal_octaves = 2
 	var ramp := Gradient.new()
-	ramp.set_color(0, Color(0.86, 0.86, 0.86))
+	ramp.set_color(0, Color(0.93, 0.93, 0.93))
 	ramp.set_color(1, Color(1.0, 1.0, 1.0))
 	var t := NoiseTexture2D.new()
 	t.width = 128
@@ -699,8 +703,8 @@ func _cloth(color: Color, roughness: float, normal_scale: float = 0.5, rim: floa
 	m.albedo_texture = _fabric_albedo_tex()
 	m.normal_enabled = true
 	m.normal_texture = _fabric_normal_tex()
-	m.normal_scale = normal_scale * 0.72
-	m.uv1_scale = Vector3(3.5, 3.5, 3.5)
+	m.normal_scale = normal_scale * 0.55
+	m.uv1_scale = Vector3(2.2, 2.2, 2.2)
 	return m
 
 func _cloth_vc(roughness: float, normal_scale: float = 0.5, rim: float = 0.25) -> StandardMaterial3D:

@@ -11,8 +11,9 @@ const FLAG_SHADER := preload("res://shaders/flag.gdshader")
 const ROCK_SHADER := preload("res://shaders/rock.gdshader")
 const PINE_SHADER := preload("res://shaders/pine.gdshader")
 const MOUNTAIN_SHADER := preload("res://shaders/mountain.gdshader")
-const CELL_X := 3.5
-const CELL_Z := 4.0
+const BANNER_SHADER := preload("res://shaders/banner.gdshader")
+const CELL_X := 2.2
+const CELL_Z := 2.4
 
 var slope: Node3D
 var sun: DirectionalLight3D
@@ -41,11 +42,12 @@ func _ready() -> void:
 func _build_sky_and_sun() -> void:
 	var sky_mat := ShaderMaterial.new()
 	sky_mat.shader = SKY_SHADER
-	sky_mat.set_shader_parameter("zenith_color", Color(0.045, 0.17, 0.46))
-	sky_mat.set_shader_parameter("horizon_color", Color(0.78, 0.88, 0.97))
-	sky_mat.set_shader_parameter("ground_color", Color(0.56, 0.66, 0.82))
-	sky_mat.set_shader_parameter("sun_color", Color(1.0, 0.90, 0.75))
-	sky_mat.set_shader_parameter("cloud_amount", 0.66)
+	sky_mat.set_shader_parameter("zenith_color", Color(0.04, 0.14, 0.42))
+	sky_mat.set_shader_parameter("mid_color", Color(0.20, 0.42, 0.76))
+	sky_mat.set_shader_parameter("horizon_color", Color(0.84, 0.89, 0.95))
+	sky_mat.set_shader_parameter("ground_color", Color(0.50, 0.60, 0.78))
+	sky_mat.set_shader_parameter("sun_color", Color(1.0, 0.82, 0.62))
+	sky_mat.set_shader_parameter("cloud_amount", 0.78)
 
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
@@ -55,26 +57,27 @@ func _build_sky_and_sun() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.74
+	env.ambient_light_energy = 0.76
 	env.ambient_light_sky_contribution = 1.0
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_white = 6.0
+	env.tonemap_exposure = 1.02
+	env.tonemap_white = 5.8
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.70, 0.82, 0.97)
+	env.fog_light_color = Color(0.74, 0.83, 0.95)
 	env.fog_light_energy = 1.0
-	env.fog_sun_scatter = 0.45
-	env.fog_density = 0.00085
-	env.fog_aerial_perspective = 0.70
+	env.fog_sun_scatter = 0.50
+	env.fog_density = 0.00028
+	env.fog_aerial_perspective = 0.62
 	env.fog_sky_affect = 0.30
 	env.glow_enabled = true
-	env.glow_intensity = 0.42
-	env.glow_bloom = 0.06
-	env.glow_hdr_threshold = 1.10
+	env.glow_intensity = 0.50
+	env.glow_bloom = 0.10
+	env.glow_hdr_threshold = 1.05
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.12
-	env.adjustment_saturation = 1.10
-	env.adjustment_brightness = 1.02
+	env.adjustment_contrast = 1.10
+	env.adjustment_saturation = 1.04
+	env.adjustment_brightness = 1.0
 
 	var we := WorldEnvironment.new()
 	we.name = "WorldEnvironment"
@@ -83,27 +86,27 @@ func _build_sky_and_sun() -> void:
 
 	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
-	# Lower late-afternoon sun rakes across the slope for long, warm shadows
-	# and strong relief on the snow and distant peaks.
-	sun.rotation_degrees = Vector3(-29.0, 151.0, 0.0)
-	sun.light_color = Color(1.0, 0.92, 0.80)
-	sun.light_energy = 1.75
+	# Low golden-hour sun rakes across the slope for long warm shadows, a
+	# glowing sky and strong relief on the snow and distant peaks.
+	sun.rotation_degrees = Vector3(-25.0, 152.0, 0.0)
+	sun.light_color = Color(1.0, 0.87, 0.70)
+	sun.light_energy = 1.9
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 120.0
+	sun.directional_shadow_max_distance = 150.0
 	sun.directional_shadow_blend_splits = true
-	sun.shadow_bias = 0.05
-	sun.shadow_normal_bias = 1.4
+	sun.shadow_bias = 0.04
+	sun.shadow_normal_bias = 1.2
 	# A slightly larger sun disc softens shadow edges like real mountain light.
-	sun.shadow_blur = 2.0
-	sun.light_angular_distance = 0.85
+	sun.shadow_blur = 2.4
+	sun.light_angular_distance = 1.0
 	add_child(sun)
 
 	var fill := DirectionalLight3D.new()
 	fill.name = "SkyFill"
-	fill.rotation_degrees = Vector3(46.0, -20.0, 0.0)
-	fill.light_color = Color(0.58, 0.72, 1.0)
-	fill.light_energy = 0.36
+	fill.rotation_degrees = Vector3(52.0, -25.0, 0.0)
+	fill.light_color = Color(0.50, 0.64, 0.96)
+	fill.light_energy = 0.30
 	fill.shadow_enabled = false
 	add_child(fill)
 
@@ -123,6 +126,7 @@ func _build_terrain() -> void:
 			var x := -TrackMath.TERRAIN_X_HALF + ix * CELL_X
 			var z := TrackMath.TERRAIN_Z_MIN + iz * CELL_Z
 			st.set_color(_snow_surface_data(x, z))
+			st.set_uv2(_snow_detail_data(x, z))
 			st.add_vertex(Vector3(x, TrackMath.terrain_height(x, z), z))
 	for iz in range(nz):
 		for ix in range(nx):
@@ -160,10 +164,21 @@ func _snow_surface_data(x: float, z: float) -> Color:
 	var scaled := lat * 255.0
 	return Color(TrackMath.piste_mask(x, z), floor(scaled) / 255.0, scaled - floor(scaled), 1.0)
 
+## Bakes cavity occlusion (x) and wind-drift variation (y) per terrain vertex
+## so gullies, drift troughs and steep bank bases read as shaded snow.
+func _snow_detail_data(x: float, z: float) -> Vector2:
+	var d := 2.8
+	var h := TrackMath.terrain_height(x, z)
+	var avg := (TrackMath.terrain_height(x + d, z) + TrackMath.terrain_height(x - d, z)
+		+ TrackMath.terrain_height(x, z + d) + TrackMath.terrain_height(x, z - d)) * 0.25
+	var cavity := clampf((avg - h) * 1.35, 0.0, 0.9)
+	var ao := clampf(1.0 - cavity * 0.85, 0.42, 1.0)
+	var drift := 0.5 + 0.5 * TrackMath.noise(x * 0.24 + 3.1, z * 0.19)
+	return Vector2(ao, clampf(drift, 0.0, 1.0))
+
 func _build_distant_mountains() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = MOUNTAIN_SHADER
-	mat.set_shader_parameter("sun_dir", sun.transform.basis.z.normalized())
 	var mi := MeshInstance3D.new()
 	mi.name = "DistantMountains"
 	mi.mesh = MeshFactory.make_mountain_range()
@@ -185,28 +200,67 @@ func _rock_material() -> ShaderMaterial:
 		_rock_mat.shader = ROCK_SHADER
 	return _rock_mat
 
+func _tree_tint(rng: RandomNumberGenerator, snow_lo: float = 0.58, snow_hi: float = 1.28) -> Color:
+	var tint := rng.randf_range(0.78, 1.08)
+	# Alpha carries per-tree snow load into the pine shader.
+	return Color(tint * rng.randf_range(0.90, 1.08), tint, tint * rng.randf_range(0.82, 1.04), rng.randf_range(snow_lo, snow_hi))
+
+func _add_forest_multimesh(node_name: String, mesh: Mesh, transforms: Array[Transform3D], colors: Array[Color]) -> void:
+	if transforms.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = transforms.size()
+	for i in range(transforms.size()):
+		mm.set_instance_transform(i, transforms[i])
+		mm.set_instance_color(i, colors[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = node_name
+	mmi.multimesh = mm
+	mmi.material_override = _pine_material()
+	slope.add_child(mmi)
+
 func _build_trees() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 424242
-	var transforms: Array[Transform3D] = []
+	var near_a: Array[Transform3D] = []
+	var near_b: Array[Transform3D] = []
+	var near_a_col: Array[Color] = []
+	var near_b_col: Array[Color] = []
+	var far_t: Array[Transform3D] = []
+	var far_col: Array[Color] = []
 	var colliders: Array[Dictionary] = []
 
-	# Forest on both banks, kept clear of the race corridor.
+	# Near forest: varied tall spruces in loose stands on both banks, kept
+	# clear of the race corridor.
 	var attempts := 0
-	while transforms.size() < 480 and attempts < 3000:
+	while near_a.size() + near_b.size() < 560 and attempts < 12000:
 		attempts += 1
 		var z := rng.randf_range(TrackMath.TERRAIN_Z_MIN + 8.0, TrackMath.TERRAIN_Z_MAX - 8.0)
 		var side := 1.0 if rng.randf() < 0.5 else -1.0
-		var outside := rng.randf_range(3.0, 52.0)
+		var outside := rng.randf_range(2.8, 54.0)
 		var x := TrackMath.center_x(z) + side * (TrackMath.half_width(z) + outside)
 		if absf(x) > TrackMath.TERRAIN_X_HALF - 4.0:
 			continue
+		# Leave irregular glades between stands so the forest is not a grid.
+		var stand := sin(x * 0.19 + 1.3) * 0.5 + sin(z * 0.16 + x * 0.06 + 2.2) * 0.5
+		if stand < -0.30 and rng.randf() < 0.62:
+			continue
 		var y := TrackMath.terrain_height(x, z)
-		var s := rng.randf_range(0.75, 1.5)
-		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(s, s * rng.randf_range(0.9, 1.25), s))
-		transforms.append(Transform3D(basis, Vector3(x, y - 0.15, z)))
-		if outside < 10.0:
-			colliders.append({"pos": Vector3(x, y + 1.8, z), "radius": 0.32 * s, "height": 4.0 * s})
+		var s := rng.randf_range(0.82, 1.45)
+		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(s, s * rng.randf_range(0.95, 1.28), s))
+		var tr := Transform3D(basis, Vector3(x, y - 0.14, z))
+		var col := _tree_tint(rng)
+		if rng.randf() < 0.55:
+			near_a.append(tr)
+			near_a_col.append(col)
+		else:
+			near_b.append(tr)
+			near_b_col.append(col)
+		if outside < 9.5:
+			colliders.append({"pos": Vector3(x, y + 2.0, z), "radius": 0.30 * s + 0.06, "height": 4.4 * s})
 
 	# A handful of obstacle trees inside the track edges.
 	var edge_trees := [
@@ -218,25 +272,34 @@ func _build_trees() -> void:
 		var lat: float = item[1]
 		var x := TrackMath.center_x(z) + lat * TrackMath.half_width(z)
 		var y := TrackMath.terrain_height(x, z)
-		var s := 1.15
-		transforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(s, s, s)), Vector3(x, y - 0.15, z)))
-		colliders.append({"pos": Vector3(x, y + 2.0, z), "radius": 0.32 * s + 0.15, "height": 4.6})
+		var s := 1.18
+		near_b.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(s, s, s)), Vector3(x, y - 0.14, z)))
+		near_b_col.append(_tree_tint(rng))
+		colliders.append({"pos": Vector3(x, y + 2.1, z), "radius": 0.32 * s + 0.15, "height": 4.9})
 
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = MeshFactory.make_pine_mesh()
-	mm.instance_count = transforms.size()
-	for i in range(transforms.size()):
-		mm.set_instance_transform(i, transforms[i])
-		# Slight per-tree tint variation so the forest is not a single green.
-		var tint := rng.randf_range(0.82, 1.06)
-		mm.set_instance_color(i, Color(tint * rng.randf_range(0.94, 1.06), tint, tint * rng.randf_range(0.86, 1.02)))
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = "PineForest"
-	mmi.multimesh = mm
-	mmi.material_override = _pine_material()
-	slope.add_child(mmi)
+	# Far forest: a dense low-poly tree line covering the open banks and
+	# foothills, breaking up the white slopes and adding real depth.
+	var far_attempts := 0
+	while far_t.size() < 1900 and far_attempts < 16000:
+		far_attempts += 1
+		var z := rng.randf_range(TrackMath.TERRAIN_Z_MIN + 6.0, TrackMath.TERRAIN_Z_MAX - 6.0)
+		var side := 1.0 if rng.randf() < 0.5 else -1.0
+		var outside := rng.randf_range(7.0, 128.0)
+		var x := TrackMath.center_x(z) + side * (TrackMath.half_width(z) + outside)
+		if absf(x) > TrackMath.TERRAIN_X_HALF - 6.0:
+			continue
+		var density := 0.5 + 0.5 * sin(x * 0.10 + z * 0.065 + 2.1) * sin(x * 0.045 - z * 0.085 + 0.7)
+		if rng.randf() > 0.30 + 0.70 * density:
+			continue
+		var y := TrackMath.terrain_height(x, z)
+		var s := rng.randf_range(0.95, 1.85)
+		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(s, s * rng.randf_range(0.95, 1.30), s))
+		far_t.append(Transform3D(basis, Vector3(x, y - 0.22, z)))
+		far_col.append(_tree_tint(rng, 0.52, 1.08))
+
+	_add_forest_multimesh("PineForestNearA", MeshFactory.make_pine_mesh(0), near_a, near_a_col)
+	_add_forest_multimesh("PineForestNearB", MeshFactory.make_pine_mesh(1), near_b, near_b_col)
+	_add_forest_multimesh("PineForestFar", MeshFactory.make_pine_far_mesh(), far_t, far_col)
 
 	var tree_body := StaticBody3D.new()
 	tree_body.name = "TreeColliders"
@@ -413,10 +476,10 @@ func _build_gates() -> void:
 		idx += 1
 
 func _build_arches() -> void:
-	_make_arch(TrackMath.SPAWN_Z + 9.0, "START", Color(0.10, 0.22, 0.48), Color(0.82, 0.16, 0.14))
-	_make_arch(TrackMath.FINISH_Z, "FINISH", Color(0.62, 0.10, 0.10), Color(0.90, 0.90, 0.92))
+	_make_arch(TrackMath.SPAWN_Z + 9.0, "START", Color(0.055, 0.14, 0.36), Color(0.92, 0.95, 0.99))
+	_make_arch(TrackMath.FINISH_Z, "FINISH", Color(0.56, 0.085, 0.075), Color(0.95, 0.93, 0.90))
 
-func _make_arch(z: float, text: String, banner_color: Color, post_color: Color) -> void:
+func _make_arch(z: float, text: String, banner_color: Color, accent_color: Color) -> void:
 	var x := TrackMath.center_x(z)
 	var y := TrackMath.terrain_height(x, z)
 	var root := Node3D.new()
@@ -425,44 +488,82 @@ func _make_arch(z: float, text: String, banner_color: Color, post_color: Color) 
 	root.rotation.y = TrackMath.track_yaw(z)
 	slope.add_child(root)
 
-	var post_mesh := CylinderMesh.new()
-	post_mesh.top_radius = 0.30
-	post_mesh.bottom_radius = 0.38
-	post_mesh.height = 8.0
-	post_mesh.radial_segments = 10
-	var post_mat := StandardMaterial3D.new()
-	post_mat.albedo_color = post_color
-	post_mat.roughness = 0.55
-	var banner_mat := StandardMaterial3D.new()
-	banner_mat.albedo_color = banner_color
-	banner_mat.roughness = 0.8
+	var truss_mat := StandardMaterial3D.new()
+	truss_mat.vertex_color_use_as_albedo = true
+	truss_mat.metallic = 0.72
+	truss_mat.roughness = 0.34
+	truss_mat.metallic_specular = 0.6
 
+	var snow_mat := StandardMaterial3D.new()
+	snow_mat.albedo_color = Color(0.84, 0.89, 0.95)
+	snow_mat.roughness = 0.9
+
+	var mound_mesh := SphereMesh.new()
+	mound_mesh.radius = 0.85
+	mound_mesh.height = 1.0
+	mound_mesh.radial_segments = 20
+	mound_mesh.rings = 8
+	var cap_mesh := SphereMesh.new()
+	cap_mesh.radius = 0.28
+	cap_mesh.height = 0.56
+	cap_mesh.radial_segments = 16
+	cap_mesh.rings = 6
+
+	var post_h := 7.7
+	var col_mesh := MeshFactory.make_truss_column(post_h, 0.36)
 	for side in [-1.0, 1.0]:
 		var post := MeshInstance3D.new()
-		post.mesh = post_mesh
-		post.material_override = post_mat
-		post.position = Vector3(8.6 * side, 4.0, 0.0)
+		post.name = "TrussPost"
+		post.mesh = col_mesh
+		post.material_override = truss_mat
+		post.position = Vector3(8.6 * side, 0.0, 0.0)
 		root.add_child(post)
 
-	var banner_mesh := BoxMesh.new()
-	banner_mesh.size = Vector3(17.6, 2.1, 0.28)
+		# Snow piled around the base and resting on the top chord.
+		var mound := MeshInstance3D.new()
+		mound.mesh = mound_mesh
+		mound.material_override = snow_mat
+		mound.position = Vector3(8.6 * side, -0.05, 0.0)
+		mound.scale = Vector3(1.35, 0.28, 1.35)
+		root.add_child(mound)
+		var cap := MeshInstance3D.new()
+		cap.mesh = cap_mesh
+		cap.material_override = snow_mat
+		cap.position = Vector3(8.6 * side, post_h - 0.02, 0.0)
+		cap.scale = Vector3(1.15, 0.26, 1.15)
+		root.add_child(cap)
+
+	var beam_mesh := MeshFactory.make_truss_beam(17.56, 0.30)
+	for by in [7.18, 4.98]:
+		var beam := MeshInstance3D.new()
+		beam.name = "TrussBeam"
+		beam.mesh = beam_mesh
+		beam.material_override = truss_mat
+		beam.position = Vector3(0.0, by, 0.0)
+		root.add_child(beam)
+
+	var banner_mat := ShaderMaterial.new()
+	banner_mat.shader = BANNER_SHADER
+	banner_mat.set_shader_parameter("base_color", banner_color)
+	banner_mat.set_shader_parameter("accent_color", accent_color)
 	var banner := MeshInstance3D.new()
-	banner.mesh = banner_mesh
+	banner.name = "Banner"
+	banner.mesh = MeshFactory.make_banner_mesh(16.6, 1.86)
 	banner.material_override = banner_mat
-	banner.position = Vector3(0.0, 6.1, 0.0)
+	banner.position = Vector3(0.0, 6.08, 0.0)
 	root.add_child(banner)
 
-	for side in [-1.0, 1.0]:
+	for side in [1.0, -1.0]:
 		var label := Label3D.new()
 		label.text = text
-		label.font_size = 120
-		label.pixel_size = 0.014
+		label.font_size = 112
+		label.pixel_size = 0.013
 		label.modulate = Color(1.0, 1.0, 1.0)
-		label.outline_size = 18
-		label.outline_modulate = Color(0.05, 0.05, 0.08)
+		label.outline_size = 12
+		label.outline_modulate = Color(0.03, 0.05, 0.10, 0.85)
 		label.shaded = false
 		label.double_sided = false
-		label.position = Vector3(0.0, 6.1, 0.17 * side)
+		label.position = Vector3(0.0, 6.06, 0.10 * side)
 		label.rotation.y = 0.0 if side > 0.0 else PI
 		root.add_child(label)
 
