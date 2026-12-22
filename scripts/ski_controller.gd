@@ -250,8 +250,8 @@ func _physics_process(delta: float) -> void:
 	elif not jumped:
 		velocity.y -= GameConstants.GRAVITY * delta
 
-	var fall_speed := maxf(0.0, -velocity.y)
 	var pre_velocity := velocity
+	var move_velocity := velocity
 	move_and_slide()
 
 	var now_grounded := is_on_floor()
@@ -264,8 +264,16 @@ func _physics_process(delta: float) -> void:
 		velocity.y = maxf(velocity.y, current_speed * sin(ramp_angle) + GameConstants.RAMP_POP)
 		current_speed *= cos(ramp_angle)
 	if now_grounded:
-		if not was_grounded and race_active and fall_speed > 1.0:
-			_on_land(fall_speed)
+		if not was_grounded and race_active:
+			# Impact is measured along the landing surface normal: a steep
+			# downslope that falls away beneath the skier cushions the touchdown,
+			# while flat ground or an upslope hits much harder.
+			var floor_n := get_floor_normal()
+			if floor_n == Vector3.ZERO:
+				floor_n = Vector3.UP
+			var impact_speed := maxf(0.0, -move_velocity.dot(floor_n))
+			if impact_speed > 1.0:
+				_on_land(impact_speed)
 		if race_active:
 			_handle_wall_contacts(pre_velocity, delta)
 		else:

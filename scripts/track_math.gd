@@ -46,7 +46,10 @@ static func terrain_height(x: float, z: float) -> float:
 		h += 0.45 * noise(x * 0.9 + 3.1, z * 0.9) * smoothstep(0.0, 10.0, outside)
 	else:
 		h += 0.004 * (dx * dx - hw * hw)
-	h += 0.30 * noise(x * 1.6, z * 1.6)
+	# The groomed corridor is machine-smoothed; keep most of the lumpy
+	# wind-blown relief for the unmanaged snow off-piste.
+	var corridor := 1.0 - smoothstep(hw * 0.94, hw * 1.12, absf(dx))
+	h += 0.30 * noise(x * 1.6, z * 1.6) * lerpf(1.0, 0.42, corridor)
 	return h
 
 ## Piste mask (1 = groomed corridor, 0 = powder) for the snow shader.

@@ -92,6 +92,9 @@ func _build_sky_and_sun() -> void:
 	sun.directional_shadow_blend_splits = true
 	sun.shadow_bias = 0.05
 	sun.shadow_normal_bias = 1.4
+	# A slightly larger sun disc softens shadow edges like real mountain light.
+	sun.shadow_blur = 1.8
+	sun.light_angular_distance = 0.7
 	add_child(sun)
 
 	var fill := DirectionalLight3D.new()
@@ -481,10 +484,10 @@ func _build_snowfall() -> void:
 	p.initial_velocity_min = 1.2
 	p.initial_velocity_max = 2.6
 	p.gravity = Vector3(0.8, -0.5, 0.2)
-	p.scale_amount_min = 0.55
-	p.scale_amount_max = 1.5
+	p.scale_amount_min = 0.45
+	p.scale_amount_max = 1.05
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.075, 0.075)
+	quad.size = Vector2(0.058, 0.058)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED

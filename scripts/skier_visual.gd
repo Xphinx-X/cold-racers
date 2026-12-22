@@ -57,16 +57,16 @@ func _build() -> void:
 	_skis_root.name = "SkisRoot"
 	body.add_child(_skis_root)
 	var ski_mesh := _make_ski_mesh()
+	var boot_mesh := _make_boot_mesh()
 	for side in [-1.0, 1.0]:
 		var x: float = 0.17 * side
 		_part(_skis_root, "Ski", ski_mesh, ski_mat, Vector3(x, FEET_Y + 0.004, 0.04))
 		_part(_skis_root, "Binding", _box(0.105, 0.016, 0.40), boot_shell, Vector3(x, FEET_Y + 0.028, 0.02))
 		_part(_skis_root, "ToePiece", _box(0.082, 0.042, 0.11), boot_shell, Vector3(x, FEET_Y + 0.050, 0.195))
 		_part(_skis_root, "HeelPiece", _box(0.082, 0.052, 0.10), boot_shell, Vector3(x, FEET_Y + 0.055, -0.155))
-		_part(_skis_root, "Sole", _box(0.126, 0.022, 0.30), dark, Vector3(x, FEET_Y + 0.017, 0.02))
-		# Compact boot: dark lower shell, white cuff, metal buckles.
-		_part(body, "Boot", _box(0.122, 0.100, 0.255), boot_shell, Vector3(x, FEET_Y + 0.098, 0.025))
-		_part(body, "BootToe", _box(0.112, 0.074, 0.10), boot_shell, Vector3(x, FEET_Y + 0.085, 0.185))
+		_part(_skis_root, "Sole", _box(0.126, 0.022, 0.40), dark, Vector3(x, FEET_Y + 0.017, 0.055))
+		# Shaped boot shell: dark lower, white cuff, metal buckles.
+		_part(body, "Boot", boot_mesh, boot_shell, Vector3(x, FEET_Y, 0.0))
 		_part(body, "BootCuff", _cylinder(0.074, 0.082, 0.17), boot_cuff, Vector3(x, FEET_Y + 0.238, 0.0))
 		_part(body, "CuffStrap", _cylinder(0.078, 0.081, 0.022), boot_shell, Vector3(x, FEET_Y + 0.252, 0.0))
 		_part(body, "Buckle", _box(0.132, 0.020, 0.024), metal, Vector3(x, FEET_Y + 0.128, 0.135))
@@ -129,6 +129,14 @@ func _build() -> void:
 		var upper := _part(torso, "UpperArm", _limb(0.068, 0.057, 0.35), jacket, Vector3(0.220 * side, 0.492, 0.105))
 		upper.rotation.x = -0.74
 		upper.rotation.z = 0.14 * side
+		# Racing-suit contrast bands wrapped around the sleeve.
+		var arm_axis := Basis.from_euler(Vector3(-0.74, 0.0, 0.14 * side)) * Vector3.UP
+		var band_a := _part(torso, "ArmBand", _cylinder(0.0685, 0.0710, 0.036), white_cloth, Vector3(0.220 * side, 0.492, 0.105) + arm_axis * 0.055)
+		band_a.rotation.x = -0.74
+		band_a.rotation.z = 0.14 * side
+		var band_b := _part(torso, "ArmBandLower", _cylinder(0.0665, 0.0690, 0.030), white_cloth, Vector3(0.220 * side, 0.492, 0.105) - arm_axis * 0.060)
+		band_b.rotation.x = -0.74
+		band_b.rotation.z = 0.14 * side
 		var elbow := _part(torso, "Elbow", _sphere(0.058), jacket, Vector3(0.246 * side, 0.402, 0.205))
 		elbow.scale = Vector3(1.0, 1.05, 1.0)
 		var forearm := _part(torso, "Forearm", _limb(0.057, 0.046, 0.31), jacket_dark, Vector3(0.256 * side, 0.272, 0.286))
@@ -299,6 +307,75 @@ func _make_torso_mesh() -> ArrayMesh:
 		st.add_index(top_center)
 		st.add_index(top_ring + s)
 		st.add_index(top_ring + n)
+	st.generate_normals()
+	return st.commit()
+
+func _make_boot_mesh() -> ArrayMesh:
+	# Lofted ski-boot shell: rounded heel cup, rising ankle, sloping instep and
+	# tapered toe box instead of a pair of boxes.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# z, half-width, bottom y, top y (relative to FEET_Y)
+	var stations := [
+		[-0.130, 0.038, 0.058, 0.106],
+		[-0.112, 0.054, 0.048, 0.134],
+		[-0.070, 0.064, 0.048, 0.152],
+		[-0.010, 0.066, 0.048, 0.158],
+		[0.050, 0.065, 0.048, 0.150],
+		[0.110, 0.063, 0.048, 0.134],
+		[0.165, 0.059, 0.049, 0.114],
+		[0.208, 0.051, 0.052, 0.094],
+		[0.236, 0.036, 0.058, 0.078],
+		[0.248, 0.016, 0.064, 0.072],
+	]
+	var segs := 12
+	for si in range(stations.size()):
+		var z: float = stations[si][0]
+		var w: float = stations[si][1]
+		var b: float = stations[si][2]
+		var t: float = stations[si][3]
+		var cy := (b + t) * 0.5
+		var hh := (t - b) * 0.5
+		for s in range(segs):
+			var a := TAU * float(s) / float(segs)
+			var ca := cos(a)
+			var sa := sin(a)
+			# Superellipse ring: flat sole, rounded upper.
+			var rx := signf(ca) * pow(absf(ca), 0.72) * w
+			var ry := signf(sa) * pow(absf(sa), 0.72) * hh
+			st.set_uv(Vector2(float(s) / float(segs), (z + 0.13) / 0.378))
+			st.add_vertex(Vector3(rx, cy + ry, z))
+	for si in range(stations.size() - 1):
+		for s in range(segs):
+			var n := (s + 1) % segs
+			var a := si * segs + s
+			var b2 := si * segs + n
+			var c := (si + 1) * segs + s
+			var d := (si + 1) * segs + n
+			st.add_index(a)
+			st.add_index(c)
+			st.add_index(b2)
+			st.add_index(b2)
+			st.add_index(c)
+			st.add_index(d)
+	for end in range(2):
+		var si := 0 if end == 0 else stations.size() - 1
+		var zc: float = stations[si][0]
+		var yc: float = (stations[si][2] + stations[si][3]) * 0.5
+		var center := stations.size() * segs + end
+		st.set_uv(Vector2(0.5, 0.5))
+		st.add_vertex(Vector3(0.0, yc, zc))
+		var base := si * segs
+		for s in range(segs):
+			var n := (s + 1) % segs
+			if end == 0:
+				st.add_index(center)
+				st.add_index(base + s)
+				st.add_index(base + n)
+			else:
+				st.add_index(center)
+				st.add_index(base + n)
+				st.add_index(base + s)
 	st.generate_normals()
 	return st.commit()
 
@@ -560,6 +637,9 @@ func animate(delta: float, steer: float, speed_ratio: float, grounded: bool, lea
 		var target_bank := steer * 0.24 if grounded else steer * 0.04
 		_skis_root.rotation.y = lerpf(_skis_root.rotation.y, target_yaw, p)
 		_skis_root.rotation.z = lerpf(_skis_root.rotation.z, target_bank, clampf(9.0 * delta, 0.0, 1.0))
+		# Bank around the downhill edges: lifting the root by the low-side drop
+		# keeps both skis on the snow instead of digging one under the piste.
+		_skis_root.position.y = 0.17 * absf(sin(_skis_root.rotation.z))
 
 	# Inside knee drives toward the turn; both knees absorb landings.
 	for leg in _legs:

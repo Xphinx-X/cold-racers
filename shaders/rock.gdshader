@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform vec3 snow_color : source_color = vec3(0.89, 0.94, 1.0);
-uniform float snow_amount = 0.62;
+uniform float snow_amount = 0.70;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -36,12 +36,14 @@ void fragment() {
 	float n1 = vnoise(p * 1.7 + world_pos.y * 1.3);
 	float n2 = vnoise(p * 5.3 + vec2(world_pos.y * 3.0, 2.3));
 
-	// Weathered rock strata and speckle.
-	vec3 rock = base_color * (0.72 + 0.42 * n1) * (0.86 + 0.28 * n2);
+	// Weathered rock: strata bands, speckle and darker crevices.
+	float band = abs(sin(world_pos.y * 2.6 + n1 * 5.0 + p.x * 1.3));
+	vec3 rock = base_color * (0.70 + 0.44 * n1) * (0.84 + 0.30 * n2) * (0.84 + 0.22 * band);
 
-	// Snow settles on up-facing faces with a ragged, noise-broken edge.
-	float s = world_normal.y * 0.95 + 0.26 * (n1 - 0.5) + 0.14 * (n2 - 0.5);
-	float snow = smoothstep(snow_amount, snow_amount + 0.26, s);
+	// Snow only settles on up-facing shelves; steep faces stay bare rock, and
+	// the snow line gets a crisp, noise-broken edge.
+	float s = world_normal.y * 0.95 + 0.20 * (n1 - 0.5) + 0.10 * (n2 - 0.5);
+	float snow = smoothstep(snow_amount, snow_amount + 0.15, s);
 
 	ALBEDO = mix(rock, snow_color * (0.90 + 0.12 * n1), snow);
 	ROUGHNESS = clamp(mix(0.93, 0.66, snow) + 0.07 * (n2 - 0.5), 0.3, 1.0);

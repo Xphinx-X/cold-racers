@@ -7,9 +7,9 @@ class_name MeshFactory
 static func make_rock_mesh(seed_value: float, radius: float = 1.6) -> ArrayMesh:
 	var sphere := SphereMesh.new()
 	sphere.radius = radius
-	sphere.height = radius * 1.9
-	sphere.radial_segments = 20
-	sphere.rings = 10
+	sphere.height = radius * 2.0
+	sphere.radial_segments = 24
+	sphere.rings = 14
 	var arrays := sphere.get_mesh_arrays()
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
@@ -18,13 +18,15 @@ static func make_rock_mesh(seed_value: float, radius: float = 1.6) -> ArrayMesh:
 	var colors: Array[Color] = []
 	for v in verts:
 		var d := v.normalized()
-		var k := 1.0 \
-			+ 0.30 * sin(d.x * 5.1 + seed_value) \
-			+ 0.22 * sin(d.y * 4.3 + seed_value * 1.7) \
-			+ 0.20 * sin(d.z * 6.7 + seed_value * 2.3) \
-			+ 0.12 * sin((d.x + d.z) * 11.0 + seed_value * 0.7)
-		k = clampf(k, 0.62, 1.38)
-		positions.append(Vector3(v.x * k, v.y * k * 0.84, v.z * k))
+		# Fractured boulder: broad lobes, sharp clefts and broken facets rather
+		# than a smooth melted lump.
+		var lobes := 0.26 * sin(d.x * 4.1 + seed_value) * cos(d.z * 3.3 + seed_value * 1.3) \
+			+ 0.22 * sin(d.y * 5.3 + seed_value * 1.7 + d.x * 2.1) \
+			+ 0.16 * sin((d.x + d.z) * 7.3 + d.y * 4.7 + seed_value * 0.7)
+		var clefts := -0.20 * absf(sin(d.x * 3.1 + d.y * 2.3 + seed_value * 2.0)) \
+			- 0.15 * absf(sin(d.z * 4.3 - d.y * 1.9 + seed_value * 0.9))
+		var k := clampf(1.0 + lobes + clefts + 0.08, 0.56, 1.30)
+		positions.append(Vector3(v.x * k, v.y * k * 0.80, v.z * k))
 		colors.append(_rock_color(d, seed_value))
 
 	# Unindexed triangles + flat normals give faceted, chiselled boulders.
@@ -39,12 +41,12 @@ static func make_rock_mesh(seed_value: float, radius: float = 1.6) -> ArrayMesh:
 	return st.commit()
 
 static func _rock_color(d: Vector3, seed_value: float) -> Color:
-	var rock_dark := Color(0.15, 0.155, 0.18)
-	var rock_light := Color(0.34, 0.33, 0.34)
+	var rock_dark := Color(0.11, 0.115, 0.14)
+	var rock_light := Color(0.30, 0.29, 0.30)
 	var rock_t := 0.5 + 0.5 * sin(d.x * 7.0 + d.z * 5.0 + seed_value)
 	var base := rock_dark.lerp(rock_light, rock_t)
 	var warm := 0.5 + 0.5 * sin(d.y * 4.0 + seed_value * 1.3)
-	return base.lerp(Color(0.34, 0.29, 0.25), warm * 0.22)
+	return base.lerp(Color(0.33, 0.27, 0.22), warm * 0.26)
 
 static func make_pine_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -57,23 +59,26 @@ static func make_pine_mesh() -> ArrayMesh:
 	var mid := Color(0.048, 0.118, 0.068)
 	var tip := Color(0.072, 0.160, 0.090)
 
-	# Eight overlapping, irregular branch tiers give a fuller spruce silhouette
-	# (base y, radius, height).
+	# Eleven overlapping, irregular branch tiers give a fuller spruce silhouette
+	# with a tapering leader at the crown (base y, radius, height).
 	var tiers := [
-		[0.78, 1.28, 1.18],
-		[1.42, 1.20, 1.12],
-		[2.04, 1.10, 1.07],
-		[2.64, 0.99, 1.02],
-		[3.22, 0.87, 0.97],
-		[3.78, 0.74, 0.93],
-		[4.32, 0.60, 0.90],
-		[4.84, 0.44, 0.88],
+		[0.70, 1.34, 1.05],
+		[1.20, 1.27, 1.02],
+		[1.68, 1.19, 1.00],
+		[2.14, 1.11, 0.98],
+		[2.58, 1.03, 0.96],
+		[3.00, 0.94, 0.94],
+		[3.42, 0.85, 0.92],
+		[3.84, 0.75, 0.90],
+		[4.26, 0.63, 0.88],
+		[4.68, 0.49, 0.86],
+		[5.08, 0.33, 0.78],
 	]
 	for ti in range(tiers.size()):
 		var base_y: float = tiers[ti][0]
 		var radius: float = tiers[ti][1]
 		var height: float = tiers[ti][2]
-		_add_pine_tier(st, base_y, radius, height, 12, ti, dark, mid, tip)
+		_add_pine_tier(st, base_y, radius, height, 13, ti, dark, mid, tip)
 
 	st.generate_normals()
 	return st.commit()
@@ -91,16 +96,18 @@ static func _add_pine_tier(st: SurfaceTool, base_y: float, radius: float, height
 		inner.append(Vector3(cos(a) * inner_r, inner_y, sin(a) * inner_r))
 		inner_under.append(Vector3(cos(a) * under_r, under_y, sin(a) * under_r))
 		# Irregular branch lengths with drooping tips give a natural ragged rim.
-		var len_t := 0.88 + 0.12 * sin(float(s) * 2.15 + float(tier_index) * 1.7)
-		len_t += 0.07 * sin(float(s) * 4.3 + float(tier_index) * 0.9)
+		var len_t := 0.84 + 0.16 * sin(float(s) * 2.15 + float(tier_index) * 1.7)
+		len_t += 0.08 * sin(float(s) * 4.3 + float(tier_index) * 0.9)
 		var r_out := radius * len_t
-		var y_out := base_y - 0.04 + 0.07 * sin(float(s) * 1.7 + float(tier_index) * 0.8)
+		var y_out := base_y - 0.06 + 0.09 * sin(float(s) * 1.7 + float(tier_index) * 0.8)
 		outer.append(Vector3(cos(a) * r_out, y_out, sin(a) * r_out))
 
+	# Lower tiers sit in the tree's own shade; the crown catches more light.
+	var shade := clampf(0.72 + 0.28 * clampf(base_y / 5.0, 0.0, 1.0), 0.70, 1.0)
 	for s in range(segments):
 		var n := (s + 1) % segments
-		var rim_col := mid.lerp(tip, 0.55 + 0.35 * sin(float(s) * 1.3 + float(tier_index)))
-		var under_col := dark * 0.72
+		var rim_col := mid.lerp(tip, 0.55 + 0.35 * sin(float(s) * 1.3 + float(tier_index))) * shade
+		var under_col := dark * (0.66 * shade)
 		# Top surface (snow-catching side).
 		_add_tri(st, inner[s], outer[s], inner[n], dark, rim_col, dark)
 		_add_tri(st, inner[n], outer[s], outer[n], dark, rim_col, rim_col)
