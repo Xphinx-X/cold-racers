@@ -41,6 +41,8 @@ var _crash_cooldown := 0.0
 var _wall_contact_rid := RID()
 var _wall_free_time := 0.0
 var _visual_lean := 0.0
+var _landing_grip_loss := 0.0
+var _coyote := 0.0
 
 func _ready() -> void:
 	floor_max_angle = deg_to_rad(50.0)
@@ -71,9 +73,10 @@ func _ensure_visual() -> void:
 func _ensure_effects() -> void:
 	# A light dust cloud kicked up while gliding fast, plus a heavier plume
 	# that only fires when carving hard, crossing powder or stomping a landing.
-	_mist = _make_snow_emitter("SnowMist", 24, 0.42, Vector3(0.18, 0.02, 0.08), 0.14, 1.4, 3.0)
+	# Fine snow dust: smaller, softer grains rather than big white blobs.
+	_mist = _make_snow_emitter("SnowMist", 36, 0.50, Vector3(0.20, 0.02, 0.10), 0.095, 1.0, 2.6)
 	_mist.position = Vector3(0.0, -0.80, -0.22)
-	_spray = _make_snow_emitter("SnowSpray", 48, 0.85, Vector3(0.20, 0.03, 0.10), 0.23, 2.4, 5.6)
+	_spray = _make_snow_emitter("SnowSpray", 84, 0.80, Vector3(0.18, 0.02, 0.09), 0.125, 2.0, 5.2)
 	_spray.position = Vector3(0.0, -0.79, -0.28)
 
 	_trail = SkiTrail.new()
@@ -104,14 +107,14 @@ func _make_snow_emitter(emitter_name: String, amount: int, lifetime: float, box:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.albedo_color = Color(0.94, 0.97, 1.0, 0.9)
+	mat.albedo_color = Color(0.94, 0.97, 1.0, 0.78)
 	mat.albedo_texture = _soft_dot_texture()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.vertex_color_use_as_albedo = true
 	quad.material = mat
 	p.mesh = quad
 	var grad := Gradient.new()
-	grad.set_color(0, Color(1.0, 1.0, 1.0, 0.95))
+	grad.set_color(0, Color(1.0, 1.0, 1.0, 0.7))
 	grad.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
 	p.color_ramp = grad
 	p.emitting = false
@@ -120,8 +123,8 @@ func _make_snow_emitter(emitter_name: String, amount: int, lifetime: float, box:
 
 func _soft_dot_texture() -> GradientTexture2D:
 	var g := Gradient.new()
-	g.set_color(0, Color(1.0, 1.0, 1.0, 1.0))
-	g.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	g.offsets = PackedFloat32Array([0.0, 0.42, 1.0])
+	g.colors = PackedColorArray([Color(1.0, 1.0, 1.0, 0.82), Color(1.0, 1.0, 1.0, 0.30), Color(1.0, 1.0, 1.0, 0.0)])
 	var t := GradientTexture2D.new()
 	t.gradient = g
 	t.width = 32
@@ -180,16 +183,26 @@ func _physics_process(delta: float) -> void:
 		_travel_yaw = rotation.y
 		_travel_ready = true
 	_crash_cooldown = maxf(_crash_cooldown - delta, 0.0)
+	_landing_grip_loss = _landing_grip_loss * exp(-GameConstants.LANDING_GRIP_RECOVERY * delta)
+	if _landing_grip_loss < 0.01:
+		_landing_grip_loss = 0.0
+	# A short coyote window lets a jump pressed just as the skis leave the
+	# snow (e.g. rolling off a crest) still count.
+	if grounded and race_active:
+		_coyote = GameConstants.JUMP_COYOTE_TIME
+	else:
+		_coyote = maxf(_coyote - delta, 0.0)
 	var on_ramp := _check_ramp() if grounded else false
 	steer_input = 0.0
 	if race_active:
 		_steer(delta)
 
 	var jumped := false
-	if grounded and race_active and Input.is_action_just_pressed("ui_accept"):
+	if race_active and (grounded or _coyote > 0.0) and Input.is_action_just_pressed("ui_accept"):
 		velocity.y = jump_velocity
 		grounded = false
 		jumped = true
+		_coyote = 0.0
 
 	var speed_ratio := clampf(current_speed / max_speed, 0.0, 1.0)
 	if grounded:
@@ -202,6 +215,8 @@ func _physics_process(delta: float) -> void:
 			# powder edges slot in less decisively than a groomed piste.
 			var grip_base := lerpf(GameConstants.POWDER_GRIP, GameConstants.EDGE_GRIP, surface_piste)
 			var grip := grip_base * (1.0 - 0.3 * absf(steer_input) * speed_ratio)
+			# Edges take a moment to bite again after a heavy or crooked landing.
+			grip *= 1.0 - GameConstants.LANDING_GRIP_LOSS_MAX * _landing_grip_loss
 			_travel_yaw = lerp_angle(_travel_yaw, rotation.y, 1.0 - exp(-grip * delta))
 			var travel := Vector3(sin(_travel_yaw), 0.0, cos(_travel_yaw))
 			var gravity_vec := Vector3(0.0, -GameConstants.GRAVITY, 0.0)
@@ -307,6 +322,8 @@ func _on_land(impact_speed: float) -> void:
 	var misalign := smoothstep(0.22, 1.05, slip)
 	loss = clampf(loss + misalign * GameConstants.LANDING_ALIGN_LOSS, 0.0, 0.45)
 	current_speed *= 1.0 - loss
+	var impact_t := clampf(excess / 14.0, 0.0, 1.0)
+	_landing_grip_loss = clampf(maxf(_landing_grip_loss, 0.2 + 0.5 * impact_t + 0.35 * misalign), 0.0, 1.0)
 	_spray_burst_timer = clampf(0.12 + impact_speed * 0.02 + misalign * 0.22, 0.12, 0.55)
 	if visual != null:
 		visual.land(clampf(impact_speed / 14.0, 0.15, 1.0))
@@ -321,7 +338,8 @@ func _steer(delta: float) -> void:
 		# Carved turns open up with speed; at walking pace skis can pivot.
 		var speed_ratio := clampf(current_speed / max_speed, 0.0, 1.0)
 		var rate := lerpf(1.22, 0.64, speed_ratio)
-		rotate_y(-input_right * steering_speed * rate * delta)
+		var control := 1.0 - (1.0 - GameConstants.LANDING_STEER_MIN) * _landing_grip_loss
+		rotate_y(-input_right * steering_speed * rate * control * delta)
 	else:
 		rotate_y(-input_right * steering_speed * GameConstants.AIR_CONTROL_FACTOR * 0.65 * delta)
 
@@ -410,8 +428,7 @@ func _update_visual(delta: float) -> void:
 	visual.body.rotation.z = lerpf(visual.body.rotation.z, slope_roll * 0.45, clampf(8.0 * delta, 0.0, 1.0))
 	visual.body.rotation.x = lerpf(visual.body.rotation.x, target_pitch, clampf(8.0 * delta, 0.0, 1.0))
 
-	var crouch := 0.02
-	if grounded:
-		crouch = 0.02 + 0.05 * speed_ratio + 0.02 * absf(steer_input)
-	visual.body.position.y = lerpf(visual.body.position.y, -crouch, clampf(6.0 * delta, 0.0, 1.0))
+	# Keep the base at snow level so skis and boots never sink into the piste;
+	# speed tuck and landing absorption are handled by the rig's knees/torso.
+	visual.body.position.y = lerpf(visual.body.position.y, 0.0, clampf(8.0 * delta, 0.0, 1.0))
 	visual.animate(delta, steer_input if race_active else 0.0, speed_ratio, grounded, _visual_lean)

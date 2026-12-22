@@ -1,13 +1,13 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
-uniform vec3 snow_color : source_color = vec3(0.86, 0.91, 0.98);
-uniform vec3 powder_color : source_color = vec3(0.93, 0.96, 1.0);
-uniform vec3 snow_shadow_color : source_color = vec3(0.57, 0.69, 0.86);
+uniform vec3 snow_color : source_color = vec3(0.82, 0.88, 0.96);
+uniform vec3 powder_color : source_color = vec3(0.90, 0.935, 0.985);
+uniform vec3 snow_shadow_color : source_color = vec3(0.55, 0.67, 0.85);
 uniform vec3 sky_tint : source_color = vec3(0.72, 0.85, 1.0);
 uniform float sparkle_strength = 0.55;
 uniform vec3 sun_dir = vec3(0.35, 0.75, 0.45);
-uniform float corduroy_strength = 0.07;
+uniform float corduroy_strength = 0.055;
 uniform float corduroy_frequency = 92.0;
 
 varying vec3 world_pos;
@@ -63,9 +63,12 @@ void fragment() {
 	float h0 = fbm2(q);
 	float hx = fbm2(q + vec2(e, 0.0));
 	float hz = fbm2(q + vec2(0.0, e));
-	float bump = mix(1.6, 3.6, 1.0 - piste_t) * (0.35 + 0.65 * detail_fade);
+	float bump = mix(1.7, 3.8, 1.0 - piste_t) * (0.35 + 0.65 * detail_fade);
 	bump *= mix(1.0, 0.5, steep);
-	vec3 wn = normalize(world_normal + vec3(h0 - hx, 0.0, h0 - hz) * bump);
+	// Wind-carved sastrugi: soft ripples across the powder on the banks.
+	float wind_phase = dot(p, vec2(0.12, 0.34)) + fbm2(p * 0.21 + vec2(12.4, 5.8)) * 4.2;
+	float wind_rip = cos(wind_phase) * (1.0 - piste_t) * (0.30 + 0.70 * detail_fade) * (1.0 - steep * 0.5);
+	vec3 wn = normalize(world_normal + vec3(h0 - hx, 0.0, h0 - hz) * bump + vec3(0.12, 0.0, 0.34) * wind_rip * 0.30);
 
 	// Groomed corduroy ridges across the piste, faded before they alias.
 	float phase = lateral * corduroy_frequency;
@@ -82,6 +85,7 @@ void fragment() {
 	col *= 0.90 + 0.11 * macro;
 	col = mix(col, snow_shadow_color, (1.0 - smoothstep(0.25, 0.8, h0)) * mix(0.12, 0.06, piste_t));
 	col *= 1.0 - corduroy_strength * corduroy;
+	col *= 0.975 + 0.025 * sin(wind_phase) * (1.0 - piste_t);
 	col = mix(col, vec3(0.74, 0.85, 0.98), ice * 0.28);
 	ALBEDO = col;
 

@@ -14,6 +14,7 @@ const MAX_SPEED := 32.0
 const STEERING_SPEED := 2.4
 const AIR_CONTROL_FACTOR := 0.45
 const JUMP_VELOCITY := 9.5
+const JUMP_COYOTE_TIME := 0.09
 const FRICTION_ON_GROUND := 0.92
 const FRICTION_IN_AIR := 0.98
 
@@ -27,6 +28,10 @@ const EDGE_GRIP := 8.5
 const SKID_SCRUB := 1.35
 const LANDING_SPEED_LOSS := 0.012
 const LANDING_ALIGN_LOSS := 0.22
+## Edges stay unsettled briefly after a heavy or crooked landing.
+const LANDING_GRIP_LOSS_MAX := 0.45
+const LANDING_GRIP_RECOVERY := 3.8
+const LANDING_STEER_MIN := 0.55
 const WALL_SPEED_LOSS_MIN := 0.12
 const WALL_SPEED_LOSS_MAX := 0.42
 const WALL_SCRAPE_SLOWDOWN := 1.2

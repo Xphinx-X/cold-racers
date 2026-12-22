@@ -72,15 +72,18 @@ func _build() -> void:
 		_part(body, "Buckle", _box(0.132, 0.020, 0.024), metal, Vector3(x, FEET_Y + 0.128, 0.135))
 		_part(body, "BuckleTop", _box(0.174, 0.018, 0.024), metal, Vector3(x, FEET_Y + 0.268, 0.064))
 
-	# ----- legs: bent knees in a skiing stance, tracked for inside-knee drive
+	# ----- legs: tapered racing pants bent at the knees, tracked for
+	# inside-knee drive. Shaped limbs instead of uniform capsules read as an
+	# athletic silhouette rather than stacked tubes.
+	var knee_pad := _cloth(Color(0.05, 0.06, 0.10), 0.62, 0.5, 0.2)
 	for side in [-1.0, 1.0]:
 		var x: float = 0.145 * side
-		var thigh := _part(body, "Thigh", _capsule(0.082, 0.49), pants, Vector3(x, -0.26, 0.07))
+		var thigh := _part(body, "Thigh", _limb(0.093, 0.069, 0.50), pants, Vector3(x, -0.26, 0.07))
 		thigh.rotation.x = -0.46
-		var shin := _part(body, "Shin", _capsule(0.066, 0.44), pants, Vector3(x, -0.585, 0.085))
+		var shin := _part(body, "Shin", _limb(0.069, 0.053, 0.45), pants, Vector3(x, -0.585, 0.085))
 		shin.rotation.x = 0.49
-		var knee := _part(body, "KneePad", _sphere(0.082), jacket_dark, Vector3(x, -0.44, 0.158))
-		knee.scale = Vector3(1.0, 1.12, 0.82)
+		var knee := _part(body, "KneePad", _sphere(0.080), knee_pad, Vector3(x, -0.44, 0.156))
+		knee.scale = Vector3(1.0, 1.16, 0.74)
 		_legs.append({
 			"side": side, "thigh": thigh, "shin": shin, "knee": knee,
 			"thigh_pos": thigh.position, "shin_pos": shin.position, "knee_pos": knee.position,
@@ -100,7 +103,8 @@ func _build() -> void:
 
 	_part(torso, "Torso", _make_torso_mesh(), jacket, Vector3.ZERO)
 	for side in [-1.0, 1.0]:
-		_part(torso, "Shoulder", _sphere(0.098), jacket, Vector3(0.198 * side, 0.578, 0.0))
+		var shoulder := _part(torso, "Shoulder", _sphere(0.094), jacket, Vector3(0.192 * side, 0.578, 0.0))
+		shoulder.scale = Vector3(1.06, 0.90, 0.98)
 	_part(torso, "Collar", _cylinder(0.080, 0.098, 0.11), jacket_dark, Vector3(0.0, 0.72, 0.02))
 	var zip := _part(torso, "Zipper", _box(0.014, 0.24, 0.010), accent, Vector3(0.0, 0.565, 0.126))
 	zip.rotation.x = -0.08
@@ -122,12 +126,12 @@ func _build() -> void:
 
 	# ----- arms tucked close to the body, hands together in front holding poles
 	for side in [-1.0, 1.0]:
-		var upper := _part(torso, "UpperArm", _capsule(0.060, 0.34), jacket, Vector3(0.220 * side, 0.492, 0.105))
+		var upper := _part(torso, "UpperArm", _limb(0.068, 0.057, 0.35), jacket, Vector3(0.220 * side, 0.492, 0.105))
 		upper.rotation.x = -0.74
 		upper.rotation.z = 0.14 * side
 		var elbow := _part(torso, "Elbow", _sphere(0.058), jacket, Vector3(0.246 * side, 0.402, 0.205))
 		elbow.scale = Vector3(1.0, 1.05, 1.0)
-		var forearm := _part(torso, "Forearm", _capsule(0.050, 0.30), jacket_dark, Vector3(0.256 * side, 0.272, 0.286))
+		var forearm := _part(torso, "Forearm", _limb(0.057, 0.046, 0.31), jacket_dark, Vector3(0.256 * side, 0.272, 0.286))
 		forearm.rotation.x = -0.58
 		forearm.rotation.z = 0.05 * side
 		_part(torso, "Cuff", _cylinder(0.055, 0.057, 0.07), white_cloth, Vector3(0.262 * side, 0.176, 0.334))
@@ -145,9 +149,11 @@ func _build() -> void:
 	var gaiter := _part(_head_group, "Gaiter", _sphere(0.140), dark, Vector3(0.0, 0.828, 0.055) - hp)
 	gaiter.scale = Vector3(1.0, 0.86, 0.98)
 	_part(_head_group, "Helmet", _sphere(0.162), helmet_white, Vector3(0.0, 0.93, 0.035) - hp)
-	# Flush vent slits and a thin dark stripe over the helmet.
+	# Flush vent slits, soft ear pads and a thin dark stripe over the helmet.
 	for side in [-1.0, 1.0]:
 		_part(_head_group, "Vent", _box(0.016, 0.010, 0.10), dark, Vector3(0.048 * side, 1.066, 0.03) - hp)
+		var ear_pad := _part(_head_group, "EarPad", _sphere(0.058), helmet_stripe, Vector3(0.140 * side, 0.905, 0.040) - hp)
+		ear_pad.scale = Vector3(0.55, 1.25, 1.05)
 	var strap := TorusMesh.new()
 	strap.inner_radius = 0.150
 	strap.outer_radius = 0.172
@@ -185,6 +191,63 @@ func _build() -> void:
 		var basket := _part(pole_pivot, "PoleBasket", _cylinder(0.048, 0.048, 0.016), dark, -axis * 1.06)
 		basket.rotation.x = theta
 		_poles.append(pole_pivot)
+
+func _limb(r_top: float, r_bottom: float, length: float) -> ArrayMesh:
+	# Lofted limb along Y with rounded ends and a gentle muscle taper.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 14
+	var cap := 3
+	var y_bot := -length * 0.5 + r_bottom
+	var y_top := length * 0.5 - r_top
+	var rings: Array = []  # [y, radius]
+	for i in range(cap - 1, 0, -1):
+		var a := (PI * 0.5) * float(i) / float(cap)
+		rings.append([y_bot - r_bottom * sin(a), r_bottom * cos(a)])
+	for i in range(5):
+		var t := float(i) / 4.0
+		rings.append([lerpf(y_bot, y_top, t), lerpf(r_bottom, r_top, t) * (1.0 + 0.04 * sin(t * PI))])
+	for i in range(1, cap):
+		var a := (PI * 0.5) * float(i) / float(cap)
+		rings.append([y_top + r_top * sin(a), r_top * cos(a)])
+	for ri in range(rings.size()):
+		var ry: float = rings[ri][0]
+		var rr: float = rings[ri][1]
+		for s in range(segs + 1):
+			var a := TAU * float(s) / float(segs)
+			st.set_uv(Vector2(float(s) / float(segs), (ry + length * 0.5) / length))
+			st.add_vertex(Vector3(cos(a) * rr, ry, sin(a) * rr))
+	var stride := segs + 1
+	for ri in range(rings.size() - 1):
+		for s in range(segs):
+			var a := ri * stride + s
+			var b := a + 1
+			var c := (ri + 1) * stride + s
+			var d := c + 1
+			st.add_index(a)
+			st.add_index(b)
+			st.add_index(c)
+			st.add_index(b)
+			st.add_index(d)
+			st.add_index(c)
+	# Rounded end caps as triangle fans.
+	var base := rings.size() * stride
+	var bot_center := base
+	st.set_uv(Vector2(0.5, 0.0))
+	st.add_vertex(Vector3(0.0, -length * 0.5, 0.0))
+	var top_center := base + 1
+	st.set_uv(Vector2(0.5, 1.0))
+	st.add_vertex(Vector3(0.0, length * 0.5, 0.0))
+	var top_ring := (rings.size() - 1) * stride
+	for s in range(segs):
+		st.add_index(bot_center)
+		st.add_index(s + 1)
+		st.add_index(s)
+		st.add_index(top_center)
+		st.add_index(top_ring + s)
+		st.add_index(top_ring + s + 1)
+	st.generate_normals()
+	return st.commit()
 
 func _make_torso_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
