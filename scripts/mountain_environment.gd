@@ -42,12 +42,12 @@ func _ready() -> void:
 func _build_sky_and_sun() -> void:
 	var sky_mat := ShaderMaterial.new()
 	sky_mat.shader = SKY_SHADER
-	sky_mat.set_shader_parameter("zenith_color", Color(0.04, 0.14, 0.42))
-	sky_mat.set_shader_parameter("mid_color", Color(0.20, 0.42, 0.76))
-	sky_mat.set_shader_parameter("horizon_color", Color(0.84, 0.89, 0.95))
-	sky_mat.set_shader_parameter("ground_color", Color(0.50, 0.60, 0.78))
-	sky_mat.set_shader_parameter("sun_color", Color(1.0, 0.82, 0.62))
-	sky_mat.set_shader_parameter("cloud_amount", 0.78)
+	sky_mat.set_shader_parameter("zenith_color", Color(0.035, 0.13, 0.40))
+	sky_mat.set_shader_parameter("mid_color", Color(0.17, 0.39, 0.74))
+	sky_mat.set_shader_parameter("horizon_color", Color(0.80, 0.87, 0.95))
+	sky_mat.set_shader_parameter("ground_color", Color(0.48, 0.60, 0.80))
+	sky_mat.set_shader_parameter("sun_color", Color(1.0, 0.80, 0.58))
+	sky_mat.set_shader_parameter("cloud_amount", 0.80)
 
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
@@ -57,26 +57,26 @@ func _build_sky_and_sun() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.76
+	env.ambient_light_energy = 0.74
 	env.ambient_light_sky_contribution = 1.0
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.02
-	env.tonemap_white = 5.8
+	env.tonemap_exposure = 0.98
+	env.tonemap_white = 6.2
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.74, 0.83, 0.95)
+	env.fog_light_color = Color(0.66, 0.77, 0.92)
 	env.fog_light_energy = 1.0
-	env.fog_sun_scatter = 0.50
-	env.fog_density = 0.00028
-	env.fog_aerial_perspective = 0.62
-	env.fog_sky_affect = 0.30
+	env.fog_sun_scatter = 0.40
+	env.fog_density = 0.00034
+	env.fog_aerial_perspective = 0.78
+	env.fog_sky_affect = 0.22
 	env.glow_enabled = true
-	env.glow_intensity = 0.50
-	env.glow_bloom = 0.10
-	env.glow_hdr_threshold = 1.05
+	env.glow_intensity = 0.55
+	env.glow_bloom = 0.12
+	env.glow_hdr_threshold = 1.10
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.10
-	env.adjustment_saturation = 1.04
+	env.adjustment_contrast = 1.13
+	env.adjustment_saturation = 1.10
 	env.adjustment_brightness = 1.0
 
 	var we := WorldEnvironment.new()
@@ -89,24 +89,24 @@ func _build_sky_and_sun() -> void:
 	# Low golden-hour sun rakes across the slope for long warm shadows, a
 	# glowing sky and strong relief on the snow and distant peaks.
 	sun.rotation_degrees = Vector3(-25.0, 152.0, 0.0)
-	sun.light_color = Color(1.0, 0.87, 0.70)
-	sun.light_energy = 1.9
+	sun.light_color = Color(1.0, 0.86, 0.68)
+	sun.light_energy = 1.8
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 150.0
+	sun.directional_shadow_max_distance = 140.0
 	sun.directional_shadow_blend_splits = true
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.2
 	# A slightly larger sun disc softens shadow edges like real mountain light.
-	sun.shadow_blur = 2.4
-	sun.light_angular_distance = 1.0
+	sun.shadow_blur = 1.8
+	sun.light_angular_distance = 0.8
 	add_child(sun)
 
 	var fill := DirectionalLight3D.new()
 	fill.name = "SkyFill"
 	fill.rotation_degrees = Vector3(52.0, -25.0, 0.0)
 	fill.light_color = Color(0.50, 0.64, 0.96)
-	fill.light_energy = 0.30
+	fill.light_energy = 0.32
 	fill.shadow_enabled = false
 	add_child(fill)
 
@@ -200,12 +200,12 @@ func _rock_material() -> ShaderMaterial:
 		_rock_mat.shader = ROCK_SHADER
 	return _rock_mat
 
-func _tree_tint(rng: RandomNumberGenerator, snow_lo: float = 0.58, snow_hi: float = 1.28) -> Color:
-	var tint := rng.randf_range(0.78, 1.08)
+func _tree_tint(rng: RandomNumberGenerator, snow_lo: float = 0.60, snow_hi: float = 1.38) -> Color:
+	var tint := rng.randf_range(0.70, 1.14)
 	# Alpha carries per-tree snow load into the pine shader.
-	return Color(tint * rng.randf_range(0.90, 1.08), tint, tint * rng.randf_range(0.82, 1.04), rng.randf_range(snow_lo, snow_hi))
+	return Color(tint * rng.randf_range(0.88, 1.10), tint, tint * rng.randf_range(0.80, 1.06), rng.randf_range(snow_lo, snow_hi))
 
-func _add_forest_multimesh(node_name: String, mesh: Mesh, transforms: Array[Transform3D], colors: Array[Color]) -> void:
+func _add_forest_multimesh(node_name: String, mesh: Mesh, transforms: Array[Transform3D], colors: Array[Color], cast_shadow: bool = true) -> void:
 	if transforms.is_empty():
 		return
 	var mm := MultiMesh.new()
@@ -220,6 +220,8 @@ func _add_forest_multimesh(node_name: String, mesh: Mesh, transforms: Array[Tran
 	mmi.name = node_name
 	mmi.multimesh = mm
 	mmi.material_override = _pine_material()
+	if not cast_shadow:
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	slope.add_child(mmi)
 
 func _build_trees() -> void:
@@ -236,7 +238,7 @@ func _build_trees() -> void:
 	# Near forest: varied tall spruces in loose stands on both banks, kept
 	# clear of the race corridor.
 	var attempts := 0
-	while near_a.size() + near_b.size() < 560 and attempts < 12000:
+	while near_a.size() + near_b.size() < 620 and attempts < 12000:
 		attempts += 1
 		var z := rng.randf_range(TrackMath.TERRAIN_Z_MIN + 8.0, TrackMath.TERRAIN_Z_MAX - 8.0)
 		var side := 1.0 if rng.randf() < 0.5 else -1.0
@@ -295,11 +297,11 @@ func _build_trees() -> void:
 		var s := rng.randf_range(0.95, 1.85)
 		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(s, s * rng.randf_range(0.95, 1.30), s))
 		far_t.append(Transform3D(basis, Vector3(x, y - 0.22, z)))
-		far_col.append(_tree_tint(rng, 0.52, 1.08))
+		far_col.append(_tree_tint(rng, 0.56, 1.18))
 
 	_add_forest_multimesh("PineForestNearA", MeshFactory.make_pine_mesh(0), near_a, near_a_col)
 	_add_forest_multimesh("PineForestNearB", MeshFactory.make_pine_mesh(1), near_b, near_b_col)
-	_add_forest_multimesh("PineForestFar", MeshFactory.make_pine_far_mesh(), far_t, far_col)
+	_add_forest_multimesh("PineForestFar", MeshFactory.make_pine_far_mesh(), far_t, far_col, false)
 
 	var tree_body := StaticBody3D.new()
 	tree_body.name = "TreeColliders"
@@ -494,20 +496,8 @@ func _make_arch(z: float, text: String, banner_color: Color, accent_color: Color
 	truss_mat.roughness = 0.34
 	truss_mat.metallic_specular = 0.6
 
-	var snow_mat := StandardMaterial3D.new()
-	snow_mat.albedo_color = Color(0.84, 0.89, 0.95)
-	snow_mat.roughness = 0.9
-
-	var mound_mesh := SphereMesh.new()
-	mound_mesh.radius = 0.85
-	mound_mesh.height = 1.0
-	mound_mesh.radial_segments = 20
-	mound_mesh.rings = 8
-	var cap_mesh := SphereMesh.new()
-	cap_mesh.radius = 0.28
-	cap_mesh.height = 0.56
-	cap_mesh.radial_segments = 16
-	cap_mesh.rings = 6
+	var mound_mesh := MeshFactory.make_snow_mound_mesh(1.25, 0.55, 1.7)
+	var cap_mesh := MeshFactory.make_snow_mound_mesh(0.30, 0.16, 4.2)
 
 	var post_h := 7.7
 	var col_mesh := MeshFactory.make_truss_column(post_h, 0.36)
@@ -519,18 +509,18 @@ func _make_arch(z: float, text: String, banner_color: Color, accent_color: Color
 		post.position = Vector3(8.6 * side, 0.0, 0.0)
 		root.add_child(post)
 
-		# Snow piled around the base and resting on the top chord.
+		# Snow piled around the base and resting on the top chord, textured
+		# with the terrain snow shader so it blends into the slope.
 		var mound := MeshInstance3D.new()
 		mound.mesh = mound_mesh
-		mound.material_override = snow_mat
-		mound.position = Vector3(8.6 * side, -0.05, 0.0)
-		mound.scale = Vector3(1.35, 0.28, 1.35)
+		mound.material_override = _snow_mat
+		mound.position = Vector3(8.6 * side, 0.02, 0.0)
+		mound.rotation.y = 0.7 * side
 		root.add_child(mound)
 		var cap := MeshInstance3D.new()
 		cap.mesh = cap_mesh
-		cap.material_override = snow_mat
-		cap.position = Vector3(8.6 * side, post_h - 0.02, 0.0)
-		cap.scale = Vector3(1.15, 0.26, 1.15)
+		cap.material_override = _snow_mat
+		cap.position = Vector3(8.6 * side, post_h - 0.10, 0.0)
 		root.add_child(cap)
 
 	var beam_mesh := MeshFactory.make_truss_beam(17.56, 0.30)

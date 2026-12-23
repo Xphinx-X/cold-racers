@@ -9,7 +9,7 @@ class_name SkierVisual
 ## turn, the torso leans and counter-twists from the hips, the head stays level
 ## and looks into the turn. The root is never tipped over as a rigid body.
 
-var suit_color: Color = Color(0.82, 0.12, 0.10)
+var suit_color: Color = Color(0.68, 0.075, 0.062)
 var accent_color: Color = Color(0.96, 0.80, 0.18)
 var bib_color: Color = Color(0.93, 0.95, 0.98)
 var number_text: String = "07"
@@ -36,18 +36,18 @@ func _ready() -> void:
 
 func _build() -> void:
 	var pants_color := Color(0.072, 0.082, 0.118)
-	var pants := _cloth(pants_color, 0.72, 0.22, 0.10)
-	var pants_panel := _cloth_vc(0.72, 0.22, 0.10)
-	var jacket := _cloth(suit_color, 0.50, 0.18, 0.14)
-	var jacket_torso := _cloth_vc(0.50, 0.18, 0.14)
-	var jacket_dark := _cloth(suit_color.darkened(0.24), 0.54, 0.18, 0.10)
-	var dark := _cloth(Color(0.040, 0.042, 0.055), 0.55, 0.20, 0.10)
-	var white_cloth := _cloth(Color(0.91, 0.94, 0.975), 0.46, 0.16, 0.10)
-	var helmet_white := _mat(Color(0.88, 0.91, 0.95), 0.20, 0.0, 0.30, 0.72)
-	var helmet_stripe := _mat(Color(0.09, 0.10, 0.13), 0.28, 0.1, 0.25, 0.55)
-	var bib := _cloth(bib_color, 0.62, 0.14, 0.08)
-	var boot_shell := _mat(Color(0.085, 0.095, 0.125), 0.30, 0.08, 0.22, 0.55)
-	var boot_cuff := _mat(Color(0.78, 0.82, 0.88), 0.26, 0.08, 0.25, 0.6)
+	var pants := _cloth(pants_color, 0.82, 0.24, 0.08)
+	var pants_panel := _cloth_vc(0.82, 0.24, 0.08)
+	var jacket := _cloth(suit_color, 0.70, 0.22, 0.10)
+	var jacket_torso := _cloth_vc(0.70, 0.22, 0.10)
+	var jacket_dark := _cloth(suit_color.darkened(0.28), 0.74, 0.22, 0.08)
+	var dark := _cloth(Color(0.040, 0.042, 0.055), 0.66, 0.22, 0.08)
+	var white_cloth := _cloth(Color(0.89, 0.92, 0.96), 0.64, 0.18, 0.08)
+	var helmet_white := _mat(Color(0.86, 0.89, 0.93), 0.26, 0.0, 0.26, 0.46)
+	var helmet_stripe := _mat(Color(0.085, 0.095, 0.125), 0.34, 0.1, 0.22, 0.4)
+	var bib := _cloth(bib_color, 0.76, 0.16, 0.06)
+	var boot_shell := _mat(Color(0.075, 0.085, 0.115), 0.36, 0.08, 0.20, 0.45)
+	var boot_cuff := _mat(Color(0.74, 0.78, 0.85), 0.32, 0.08, 0.22, 0.46)
 	var ski_mat := _mat(Color(1.0, 1.0, 1.0), 0.20, 0.25, 0.28, 0.65)
 	ski_mat.vertex_color_use_as_albedo = true
 	var metal := _mat(Color(0.62, 0.66, 0.72), 0.24, 0.88, 0.30, 0.3)
@@ -176,6 +176,11 @@ func _build() -> void:
 	for side in [-1.0, 1.0]:
 		var ear_pad := _part(_head_group, "EarPad", _sphere(0.050), helmet_stripe, Vector3(0.122 * side, 0.900, 0.032) - hp)
 		ear_pad.scale = Vector3(0.52, 1.20, 1.02)
+	# Flush dark air vents across the crown of the helmet.
+	for vx in [-0.036, 0.0, 0.036]:
+		var vent_len := 0.080 if absf(vx) > 0.01 else 0.10
+		var vent := _part(_head_group, "HelmetVent", _box(0.014, 0.012, vent_len), helmet_stripe, Vector3(vx, 0.263, 0.018) - hp)
+		vent.rotation.x = -0.06
 	var strap := TorusMesh.new()
 	strap.inner_radius = 0.128
 	strap.outer_radius = 0.146

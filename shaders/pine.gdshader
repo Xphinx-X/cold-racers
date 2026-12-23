@@ -1,9 +1,9 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-uniform vec3 snow_color : source_color = vec3(0.91, 0.945, 0.99);
-uniform vec3 snow_shade : source_color = vec3(0.52, 0.66, 0.89);
-uniform float snow_amount = 0.62;
+uniform vec3 snow_color : source_color = vec3(0.90, 0.935, 0.985);
+uniform vec3 snow_shade : source_color = vec3(0.50, 0.65, 0.89);
+uniform float snow_amount = 0.56;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -32,7 +32,7 @@ void vertex() {
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	base_color = COLOR.rgb;
 	// Per-instance alpha from the MultiMesh colour = how much snow this tree holds.
-	snow_load = clamp(COLOR.a, 0.45, 1.35);
+	snow_load = clamp(COLOR.a, 0.45, 1.45);
 }
 
 void fragment() {
@@ -40,15 +40,16 @@ void fragment() {
 	float n2 = gnoise(vec2(world_pos.x + world_pos.z, world_pos.y * 3.0) * 4.7 + vec2(3.1, 5.9)) * 0.72 + 0.5;
 	float n3 = gnoise(vec2(world_pos.x - world_pos.z, world_pos.y * 5.5) * 9.0) * 0.72 + 0.5;
 
-	// Layered needles: deep blue-green shadows, lighter sunlit sprays on top.
-	vec3 needles = base_color * (0.56 + 0.56 * n1) * (0.76 + 0.40 * n2) * (0.86 + 0.26 * n3);
-	needles = mix(needles, needles * vec3(0.68, 0.86, 1.06), (1.0 - n1) * 0.38);
-	needles = mix(needles, needles * vec3(1.10, 1.06, 0.86), smoothstep(0.55, 0.85, n2) * 0.22);
+	// Layered needles: deep blue-green shadows, sunlit sprays and warm tips.
+	vec3 needles = base_color * (0.58 + 0.58 * n1) * (0.76 + 0.42 * n2) * (0.86 + 0.28 * n3);
+	needles = mix(needles, needles * vec3(0.66, 0.88, 1.10), (1.0 - n1) * 0.38);
+	needles = mix(needles, needles * vec3(1.16, 1.10, 0.84), smoothstep(0.52, 0.84, n2) * 0.28);
 
-	// Snow settles in clumps on upward-facing boughs, broken up by noise so
-	// the tiers read as flocked branches rather than flat white caps.
-	float s = world_normal.y * 0.98 * snow_load + 0.36 * (n1 - 0.5) + 0.20 * (n2 - 0.5) + 0.10 * (n3 - 0.5);
-	float snow = smoothstep(snow_amount, snow_amount + 0.22, s);
+	// Thick snow settles in coherent pads on upward-facing boughs, with
+	// broader low-frequency breakup so the tiers read as snow-laden branches
+	// rather than speckled white noise.
+	float s = world_normal.y * 1.24 * snow_load + 0.30 * (n1 - 0.5) + 0.16 * (n2 - 0.5) + 0.05 * (n3 - 0.5);
+	float snow = smoothstep(snow_amount, snow_amount + 0.15, s);
 	vec3 snow_col = mix(snow_shade, snow_color, 0.42 + 0.58 * clamp(world_normal.y, 0.0, 1.0));
 	snow_col *= 0.93 + 0.10 * n2;
 

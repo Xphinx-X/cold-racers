@@ -1,15 +1,15 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
-uniform vec3 snow_color : source_color = vec3(0.835, 0.885, 0.95);
-uniform vec3 powder_color : source_color = vec3(0.895, 0.93, 0.975);
-uniform vec3 snow_shadow_color : source_color = vec3(0.52, 0.65, 0.85);
-uniform vec3 ice_color : source_color = vec3(0.64, 0.79, 0.96);
+uniform vec3 snow_color : source_color = vec3(0.775, 0.835, 0.925);
+uniform vec3 powder_color : source_color = vec3(0.855, 0.895, 0.955);
+uniform vec3 snow_shadow_color : source_color = vec3(0.42, 0.55, 0.80);
+uniform vec3 ice_color : source_color = vec3(0.55, 0.74, 0.95);
 uniform vec3 sky_tint : source_color = vec3(0.62, 0.78, 1.0);
 uniform float sparkle_strength = 0.6;
 uniform vec3 sun_dir = vec3(0.35, 0.50, 0.45);
-uniform float corduroy_strength = 0.045;
-uniform float corduroy_frequency = 110.0;
+uniform float corduroy_strength = 0.05;
+uniform float corduroy_frequency = 120.0;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -66,13 +66,13 @@ void vertex() {
 }
 
 void fragment() {
-	// Steep snow faces (ramp walls) sample noise along height and horizontal
-	// position as well as XZ, avoiding stretched vertical stripes.
+	// Steep snow faces (ramp shoulders) sample noise along height and
+	// horizontal position as well as XZ, avoiding stretched vertical stripes.
 	float steep = clamp(1.0 - abs(world_normal.y), 0.0, 1.0);
-	vec2 p = mix(world_pos.xz, vec2(world_pos.x + world_pos.z, world_pos.y * 1.6), smoothstep(0.35, 0.75, steep));
+	vec2 p = mix(world_pos.xz, vec2(world_pos.x + world_pos.z, world_pos.y * 1.45), smoothstep(0.35, 0.72, steep));
 	float dist = distance(world_pos, CAMERA_POSITION_WORLD);
-	float detail_fade = clamp(1.0 - dist / 120.0, 0.0, 1.0);
-	float near_fade = clamp(1.0 - dist / 42.0, 0.0, 1.0);
+	float detail_fade = clamp(1.0 - dist / 155.0, 0.0, 1.0);
+	float near_fade = clamp(1.0 - dist / 52.0, 0.0, 1.0);
 	float piste = clamp(snow_data.r, 0.0, 1.0);
 	float piste_t = smoothstep(0.25, 0.85, piste);
 	float lateral = clamp(snow_data.g + snow_data.b / 255.0, 0.0, 1.0);
@@ -92,21 +92,25 @@ void fragment() {
 	float h0 = snow_noise(q);
 	float hx = snow_noise(q + vec2(e, 0.0));
 	float hz = snow_noise(q + vec2(0.0, e));
-	vec2 grad = vec2(h0 - hx, h0 - hz) * mix(0.85, 1.9, powder) * (0.25 + 0.75 * detail_fade);
-	grad *= mix(1.0, 0.45, steep);
+	vec2 grad = vec2(h0 - hx, h0 - hz) * mix(1.0, 2.1, powder) * (0.25 + 0.75 * detail_fade);
+	grad *= mix(1.0, 0.55, steep);
 
 	// Wind drift ridges on the powder fields, with soft lee shadows.
 	float wr = wind_drift(p);
 	float wr_x = wind_drift(p + vec2(0.32, 0.0));
 	float wr_z = wind_drift(p + vec2(0.0, 0.32));
 	float powder_mask = powder * (1.0 - steep * 0.65) * (0.2 + 0.8 * detail_fade);
-	grad += vec2(wr - wr_x, wr - wr_z) * 0.65 * powder_mask;
+	grad += vec2(wr - wr_x, wr - wr_z) * 0.70 * powder_mask;
 
-	// Fine crusted granules up close.
+	// Fine crusted granules up close, in two scales.
 	float g0 = snow_noise(q * 3.3 + vec2(2.9, 7.7));
 	float gx = snow_noise((q + vec2(0.10, 0.0)) * 3.3 + vec2(2.9, 7.7));
 	float gz = snow_noise((q + vec2(0.0, 0.10)) * 3.3 + vec2(2.9, 7.7));
-	grad += vec2(g0 - gx, g0 - gz) * 0.45 * near_fade * mix(0.60, 1.0, powder);
+	grad += vec2(g0 - gx, g0 - gz) * 0.58 * near_fade * mix(0.65, 1.15, powder);
+	float f0 = snow_noise(q * 8.5 + vec2(6.1, 1.3));
+	float fx = snow_noise((q + vec2(0.045, 0.0)) * 8.5 + vec2(6.1, 1.3));
+	float fz = snow_noise((q + vec2(0.0, 0.045)) * 8.5 + vec2(6.1, 1.3));
+	grad += vec2(f0 - fx, f0 - fz) * 0.40 * near_fade * near_fade;
 
 	// Groomed corduroy ridges across the piste: worn down by traffic and faded
 	// out before the stripe pattern can alias at a distance.
@@ -114,10 +118,11 @@ void fragment() {
 	float stripe_fade = 1.0 - smoothstep(0.30, 0.92, fwidth(phase));
 	float wear = 0.42 + 0.58 * snow_noise(vec2(lateral * 21.0, p.y * 0.24 + p.x * 0.13 + 3.0));
 	float corduroy = sin(phase * 6.28318) * stripe_fade * piste_t * wear;
-	grad.x += cos(phase * 6.28318) * stripe_fade * piste_t * wear * 0.050;
+	grad.x += cos(phase * 6.28318) * stripe_fade * piste_t * wear * 0.058;
 
-	// Icy wind-glazed patches on the groomed piste.
+	// Icy wind-glazed patches on the groomed piste and scuffed ski lines.
 	float ice = smoothstep(0.60, 0.80, snow_noise(p * 0.19 + vec2(8.3, 2.4))) * piste_t;
+	float scuff = smoothstep(0.52, 0.80, snow_noise(vec2(lateral * 46.0 + p.x * 0.7, world_pos.z * 0.35)));
 
 	vec3 wn = normalize(world_normal + vec3(grad.x, 0.0, grad.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
@@ -130,17 +135,18 @@ void fragment() {
 	col *= 0.95 + 0.08 * drift;
 	// Soft blue hollows between powder dunes and wind-carved lee sides.
 	float hollow = smoothstep(0.46, 0.22, h0) * powder;
-	col = mix(col, snow_shadow_color, hollow * 0.12);
-	col = mix(col, snow_shadow_color, smoothstep(0.48, 0.12, wr) * powder_mask * 0.06);
+	col = mix(col, snow_shadow_color, hollow * 0.16);
+	col = mix(col, snow_shadow_color, smoothstep(0.48, 0.12, wr) * powder_mask * 0.10);
 	float crest = smoothstep(0.58, 0.88, wr) * powder_mask;
-	col = mix(col, powder_color * 1.03, crest * 0.18);
+	col = mix(col, powder_color * 1.04, crest * 0.22);
 	col *= 1.0 - corduroy_strength * corduroy * (0.55 + 0.45 * detail_fade);
-	col = mix(col, ice_color, ice * 0.24);
+	col = mix(col, ice_color, ice * 0.26);
+	col = mix(col, ice_color * 0.90, scuff * piste_t * 0.08);
 	// Baked cavity occlusion in gullies, around drifts and under steep banks.
-	col *= 0.85 + 0.15 * ao;
+	col *= 0.84 + 0.16 * ao;
 	ALBEDO = col;
 
-	float rough = mix(0.91, 0.66, piste_t);
+	float rough = mix(0.92, 0.68, piste_t);
 	rough -= 0.22 * ice;
 	rough += 0.10 * (h0 - 0.5);
 	rough += 0.05 * (fine - 0.5) * near_fade;
